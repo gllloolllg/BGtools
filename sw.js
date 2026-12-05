@@ -1,9 +1,9 @@
 const scopePath = new URL(self.registration.scope).pathname;
 const cachePrefix = 'tabletop-dial-shell:' + scopePath + ':';
-const cacheName = cachePrefix + 'v16';
+const cacheName = cachePrefix + 'v17';
 const shell = [
-  './index.html', './style.css?v=16', './app.js?v=16', './manifest.webmanifest',
-  './icon-192.png', './icon-512.png'
+  './index.html', './style.css?v=17', './app.js?v=17', './manifest.webmanifest',
+  './icon-192.png', './icon-512.png', './fonts/kiwi-maru.ttf', './fonts/luckiest-guy.ttf'
 ];
 
 self.addEventListener('install', event => {

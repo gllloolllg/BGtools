@@ -358,6 +358,7 @@ function render(focusIndex) {
   $('scoreMode').hidden = !editing;
   renderScoreMode();
   $('editActions').hidden = !editing;
+  $('deletePlayers').disabled = !players.some(Boolean);
   $('drawPlayer').hidden = editing || !players.some(Boolean);
   if (document.activeElement === document.body || editing) {
     slots[focusIndex]?.querySelector('button')?.focus();
@@ -367,7 +368,7 @@ function render(focusIndex) {
 function renderScoreMode() {
   const button = $('scoreMode');
   const value = $('scoreModeValue');
-  const label = tapPoints ? '＋' + tapPoints : 'グルグル';
+  const label = tapPoints ? '+' + tapPoints : 'グルグル';
   button.querySelector('svg').toggleAttribute('hidden', tapPoints !== 0);
   value.hidden = tapPoints === 0;
   value.textContent = label;
@@ -389,7 +390,7 @@ $('edit').onclick = () => {
 };
 $('undo').onclick = () => {
   if (!lastChange || gesture || dragging) return;
-  if (lastChange.type === 'preset') {
+  if (lastChange.type === 'preset' || lastChange.type === 'deletePlayers') {
     players = lastChange.players;
   } else if (lastChange.type === 'score' && players[lastChange.index]) {
     players[lastChange.index].score = lastChange.score;
@@ -410,6 +411,14 @@ $('reset').onclick = () => {
     render();
   }
 };
+$('deletePlayers').onclick = () => {
+  if (!window.confirm('全プレイヤーを削除する？')) return;
+  lastChange = { type: 'deletePlayers', players };
+  players = players.map(() => null);
+  save();
+  render();
+};
+
 function closeOnOutsideTap(dialog) {
   if (dialog.closedBy === 'any') return;
   let pressedOutside = false;
@@ -538,7 +547,11 @@ function selectTool(activeTab) {
 toolTabs.forEach((tab, index) => {
   tab.onclick = () => selectTool(tab);
   tab.onkeydown = event => {
-    const destination = { ArrowLeft: 1 - index, ArrowRight: 1 - index, Home: 0, End: 1 }[event.key];
+    const count = toolTabs.length;
+    const destination = {
+      ArrowLeft: (index + count - 1) % count, ArrowRight: (index + 1) % count,
+      Home: 0, End: count - 1
+    }[event.key];
     if (destination === undefined) return;
     event.preventDefault();
     selectTool(toolTabs[destination]);
@@ -560,7 +573,7 @@ $('drawPlayer').onclick = () => {
   const cards = [...$('seats').querySelectorAll('.player')];
   if (!cards.length) return;
   const winner = Math.floor(Math.random() * cards.length);
-  const steps = cards.length * 2 + winner;
+  const steps = cards.length * 3 + winner;
   const started = performance.now();
   const outcome = $('drawResult');
   outcome.textContent = '';
@@ -575,7 +588,7 @@ $('drawPlayer').onclick = () => {
   }
 
   function advance(now) {
-    const progress = Math.min(1, Math.max(0, (now - started) / 2000));
+    const progress = Math.min(1, Math.max(0, (now - started) / 1400));
     if (progress < 1) {
       const step = Math.min(steps - 1, Math.floor(steps * (1 - (1 - progress) ** 1.5)));
       if (!reducedMotion.matches) highlight(cards[step % cards.length]);
@@ -590,7 +603,7 @@ $('drawPlayer').onclick = () => {
       { outlineColor: color, offset: 0, easing: 'steps(1, end)' },
       { outlineColor: reducedMotion.matches ? color : 'transparent', offset: .55 },
       { outlineColor: reducedMotion.matches ? color : 'transparent', offset: 1 }
-    ], { duration: 300, iterations: 3 });
+    ], { duration: 600, iterations: 3 });
     draw.blink.onfinish = stopDraw;
   }
   draw.frame = requestAnimationFrame(advance);
@@ -619,6 +632,126 @@ $('spin').onclick = async () => {
   arrow.style.transform = `rotate(${spinAngle}deg)`;
   spinning = false;
   $('spin').setAttribute('aria-disabled', 'false');
+};
+
+const timerWheels = [
+  { element: $('timerMinutes'), value: 1, max: 99 },
+  { element: $('timerSeconds'), value: 0, max: 59 }
+];
+const timerStart = $('timerStart');
+const timerRun = $('timerRun');
+const timerTime = $('timerTime');
+const timerReadout = $('timerReadout');
+const timerStatus = $('timerStatus');
+const timerReset = $('timerReset');
+let timerTotal = 0;
+let timerRemaining = 0;
+let timerDeadline = 0;
+let timerFrame = 0;
+let timerState = 'setup';
+
+const twoDigits = value => String(value).padStart(2, '0');
+const wrap = (value, size) => (value % size + size) % size;
+
+function showWheel(wheel, value) {
+  const { element, max } = wheel;
+  wheel.value = wrap(value, max + 1);
+  element.setAttribute('aria-valuenow', wheel.value);
+  element.querySelector('.wheel-before').textContent = twoDigits(wrap(wheel.value - 1, max + 1));
+  element.querySelector('.wheel-current').textContent = twoDigits(wheel.value);
+  element.querySelector('.wheel-after').textContent = twoDigits(wrap(wheel.value + 1, max + 1));
+  timerStart.disabled = timerWheels.every(part => part.value === 0);
+}
+
+for (const wheel of timerWheels) {
+  const { element } = wheel;
+  let swipe = null;
+  showWheel(wheel, wheel.value);
+  element.addEventListener('pointerdown', event => {
+    if (event.button !== 0 || swipe) return;
+    swipe = { id: event.pointerId, y: event.clientY, value: wheel.value };
+    element.setPointerCapture(event.pointerId);
+  });
+  const moveWheel = event => {
+    if (swipe?.id !== event.pointerId) return;
+    const steps = Math.trunc((swipe.y - event.clientY) / 24);
+    showWheel(wheel, swipe.value + steps);
+  };
+  element.addEventListener('pointermove', moveWheel);
+  element.addEventListener('pointerup', event => {
+    if (swipe?.id !== event.pointerId) return;
+    moveWheel(event);
+    swipe = null;
+  });
+  element.addEventListener('lostpointercapture', () => { swipe = null; });
+  element.addEventListener('keydown', event => {
+    const value = { ArrowUp: wheel.value + 1, ArrowDown: wheel.value - 1, Home: 0, End: wheel.max }[event.key];
+    if (value === undefined) return;
+    event.preventDefault();
+    showWheel(wheel, value);
+  });
+}
+
+function updateTimer() {
+  const seconds = Math.ceil(timerRemaining / 1000);
+  const readout = twoDigits(Math.floor(seconds / 60)) + ':' + twoDigits(seconds % 60);
+  if (timerReadout.textContent !== readout) timerReadout.textContent = readout;
+  timerRun.style.setProperty('--water-level', (timerRemaining / timerTotal * 100) + '%');
+}
+
+function setTimerState(state) {
+  timerState = state;
+  timerRun.dataset.state = state;
+  $('timerSetup').hidden = state !== 'setup';
+  timerRun.hidden = state === 'setup';
+  timerReset.hidden = state === 'running';
+  timerTime.setAttribute('aria-label', state === 'paused' ? 'タイマーを再開' : state === 'done' ? '時間切れ' : 'タイマーを一時停止');
+  timerTime.setAttribute('aria-disabled', String(state === 'done'));
+}
+
+function tickTimer(now) {
+  timerRemaining = Math.max(0, timerDeadline - now);
+  updateTimer();
+  if (timerRemaining > 0) {
+    timerFrame = requestAnimationFrame(tickTimer);
+  } else {
+    setTimerState('done');
+    timerStatus.textContent = '時間切れ';
+  }
+}
+
+function runTimer() {
+  timerDeadline = performance.now() + timerRemaining;
+  setTimerState('running');
+  timerFrame = requestAnimationFrame(tickTimer);
+}
+
+timerStart.onclick = () => {
+  timerTotal = (timerWheels[0].value * 60 + timerWheels[1].value) * 1000;
+  if (!timerTotal) return;
+  timerRemaining = timerTotal;
+  timerStatus.textContent = '';
+  updateTimer();
+  runTimer();
+  timerTime.focus({ preventScroll: true });
+};
+
+timerTime.onclick = () => {
+  if (timerState === 'paused') {
+    runTimer();
+  } else if (timerState === 'running') {
+    cancelAnimationFrame(timerFrame);
+    timerRemaining = Math.max(0, timerDeadline - performance.now());
+    updateTimer();
+    setTimerState(timerRemaining ? 'paused' : 'done');
+    if (!timerRemaining) timerStatus.textContent = '時間切れ';
+  }
+};
+
+timerReset.onclick = () => {
+  setTimerState('setup');
+  timerStatus.textContent = '';
+  timerStart.focus({ preventScroll: true });
 };
 
 render();
