@@ -125,7 +125,9 @@ function position(event, ring) {
 
 function preview() {
   const count = gesture.amount;
-  $('delta').value = count < 0 ? '−' + Math.abs(count) : '+' + count;
+  const label = count < 0 ? '−' + Math.abs(count) : '+' + count;
+  $('delta').value = label;
+  gesture.badge.textContent = label;
 }
 
 function start(event, index) {
@@ -136,7 +138,8 @@ function start(event, index) {
   const { angle, radius } = position(event, ring);
   const onGuide = radius >= ring.width * .18 && radius <= ring.width * .66;
   gesture = {
-    id: event.pointerId, card, index, ring, angle: onGuide ? angle : null,
+    id: event.pointerId, card, index, ring, badge: card.querySelector('.drag-delta'),
+    angle: onGuide ? angle : null,
     startX: event.clientX, startY: event.clientY, x: 0, y: 0, rotation: 0, amount: 0
   };
   card.setPointerCapture(event.pointerId);
@@ -325,6 +328,9 @@ function render(focusIndex) {
           changeScore(index, tapPoints, score, true);
         };
       } else {
+        const badge = make('span', 'drag-delta');
+        badge.setAttribute('aria-hidden', 'true');
+        card.append(badge);
         card.addEventListener('pointerdown', event => start(event, index));
         card.addEventListener('pointermove', move);
         card.addEventListener('pointerup', event => finish(event, true));
@@ -458,6 +464,7 @@ function renderPresets() {
     remove.type = 'button';
     remove.setAttribute('aria-label', preset.name + ' を削除');
     remove.onclick = () => {
+      if (!window.confirm(`「${preset.name}」を削除する？`)) return;
       presets.splice(index, 1);
       save();
       renderPresets();

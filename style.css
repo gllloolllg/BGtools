@@ -118,7 +118,15 @@ dialog,#presetList{overscroll-behavior:contain}
 #timerRun[data-state="paused"] #timerLiquid{background:repeating-linear-gradient(132deg,#ffffff24 0 1px,transparent 2px 35px),repeating-linear-gradient(28deg,#ffffff1c 0 1px,transparent 2px 56px),linear-gradient(#b3e2ee,#477c98);color:#b3e2ee}
 #timerRun[data-state="paused"] #timerLiquid svg{animation-play-state:paused}
 #timerRun[data-state="done"] #timerLiquid{visibility:hidden}
-#timerTime{z-index:1;background:transparent;border:0;padding:8px 12px;color:#fff9e9;text-shadow:0 3px 12px #102921}
+#timerTime{position:absolute;inset:0;display:grid;place-items:center;z-index:1;background:transparent;border:0;padding:8px 12px;color:#fff9e9;text-shadow:0 3px 12px #102921}
 #timerReadout{display:block;font-size:clamp(64px,20vw,126px);line-height:1}
-#timerReset{position:absolute;bottom:9%;z-index:1}
+#timerReset{position:absolute;bottom:9%;z-index:2}
 @media(prefers-reduced-motion:reduce){#timerLiquid svg{animation:none}}
+
+.player{position:relative}
+.drag-delta{display:none;position:absolute;top:0;left:0;pointer-events:none;padding:4px 7px 2px;background:#172a24;color:#fff0ae;border-radius:7px;font:400 clamp(14px,5vw,22px)/1 var(--number-font)}
+.player.active .drag-delta{display:block}
+#timerTime:focus-visible{outline-offset:-4px}
+#timerRun[data-state="done"]{background:#8b2434;animation:timer-expired .8s steps(1,end) 3}
+@keyframes timer-expired{50%{background:#3d1721}}
+@media(prefers-reduced-motion:reduce){#timerRun[data-state="done"]{animation:none}}
