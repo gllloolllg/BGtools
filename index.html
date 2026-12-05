@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#172a24">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<link rel="icon" href="./icon-192.png">
+<link rel="stylesheet" href="./style.css?v=16">
+<title>卓上スコア</title>
+<script src="./app.js?v=16" defer></script>
+</head>
+<body>
+<main>
+<div id="scorePanel" class="tool-panel" role="tabpanel" aria-labelledby="scoreTab">
+<header>
+<button id="undo" class="icon-button" aria-label="元に戻す" title="元に戻す" disabled>
+<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5M4 9h10a5 5 0 0 1 0 10h-3"/></svg>
+</button>
+<button id="presets" class="icon-button" aria-label="プリセット" aria-haspopup="dialog" title="プリセット" hidden>
+<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+</button>
+<button id="scoreMode" class="icon-button" type="button" hidden>
+<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 21a9 9 0 1 1 7-3l-2 1m0-5v5h5"/></svg>
+<span id="scoreModeValue" aria-hidden="true" hidden></span>
+</button>
+<button id="edit" class="icon-button" aria-label="設定" title="設定" aria-pressed="false">
+<svg class="gear-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9.6 3-.7 2.4-1.6.9-2.4-.6-2.4 4.1 1.7 1.8v1.8l-1.7 1.8 2.4 4.1 2.4-.6 1.6.9.7 2.4h4.8l.7-2.4 1.6-.9 2.4.6 2.4-4.1-1.7-1.8v-1.8l1.7-1.8-2.4-4.1-2.4.6-1.6-.9-.7-2.4z" transform="translate(0 -.5)"/><circle cx="12" cy="12" r="3"/></svg>
+<svg class="done-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>
+</button>
+</header>
+<section class="center" aria-label="得点操作">
+<div class="board">
+<div class="dial" id="dial"><button id="drawPlayer" type="button" aria-label="プレイヤーを抽選" title="プレイヤーを抽選"></button><div id="deltaDisplay" hidden><span id="deltaName"></span><output id="delta"></output></div></div>
+<div id="seats"></div>
+<p id="drawResult" class="sr-only" role="status"></p>
+</div>
+</section>
+<footer id="editActions" hidden><button id="reset">全得点をリセット</button></footer>
+</div>
+<div id="roulettePanel" class="tool-panel roulette-panel" role="tabpanel" aria-labelledby="rouletteTab" hidden>
+<button id="spin" type="button" aria-label="ルーレットを回す">
+<svg id="rouletteArrow" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 12 68 43H55v36a5 5 0 0 1-10 0V43H32z"/></svg>
+</button>
+</div>
+<nav class="tool-tabs" role="tablist" aria-label="ボードゲーム用ツール">
+<button id="scoreTab" class="icon-button" type="button" role="tab" aria-selected="true" aria-controls="scorePanel" aria-label="得点" title="得点">
+<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8m-8 5h1m6 0h1m-8 4h1m6 0h1"/></svg>
+</button>
+<button id="rouletteTab" class="icon-button" type="button" role="tab" aria-selected="false" aria-controls="roulettePanel" aria-label="ルーレット" title="ルーレット" tabindex="-1">
+<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m12 7 2.5 4H12v6m0-10-2.5 4H12"/></svg>
+</button>
+</nav>
+</main>
+<dialog id="settings" aria-labelledby="settingsTitle">
+<h2 id="settingsTitle">プレイヤー設定</h2>
+<label class="name-field">名前<input type="text" id="name" maxlength="24"></label>
+<fieldset><legend>色</legend><div id="palette"></div></fieldset>
+</dialog>
+<dialog id="presetDialog" closedby="any" class="preset-dialog" aria-label="プリセット">
+<button id="newPreset" type="button">
+<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h13l3 3v13H4zM8 4v6h8V4M8 20v-6h8v6"/></svg>
+プリセットを保存
+</button>
+<div id="presetList"></div>
+</dialog>
+<dialog id="presetSaveDialog" closedby="any" class="preset-dialog" aria-labelledby="presetSaveTitle">
+<h2 id="presetSaveTitle">プリセットを保存</h2>
+<form id="presetForm">
+<label class="name-field">プリセット名<input type="text" id="presetName" maxlength="40" required autofocus></label>
+<button type="submit">保存</button>
+</form>
+</dialog>
+</body>
+</html>

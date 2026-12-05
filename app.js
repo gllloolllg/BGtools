@@ -1,0 +1,625 @@
+const $ = id => document.getElementById(id);
+const tones = ['#e5c15e', '#91bb88', '#83b2d2', '#db8b87', '#b29bd5', '#eeede5'];
+const colorNames = ['黄', '緑', '青', '赤', '紫', '白'];
+const paletteOrder = [3, 0, 1, 2, 4, 5];
+const key = 'tabletop-dial-v1';
+let players = tones.map((_, index) => ({ name: 'プレイヤー ' + (index + 1), score: 0, color: index }));
+let lastChange = null;
+let presets = [];
+let editing = false;
+const scoreModes = [0, 1, 10, 100];
+let tapPoints = 0;
+let selected = -1;
+let gesture = null;
+let draw = null;
+let dragging = null;
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const scoreAnimations = new WeakMap();
+
+try {
+  const data = JSON.parse(localStorage.getItem(key));
+  if (data?.players?.length === 6) ({ players, lastChange } = data);
+  if (Array.isArray(data?.presets)) presets = data.presets;
+  if (scoreModes.includes(data?.tapPoints)) tapPoints = data.tapPoints;
+} catch {}
+
+function save() {
+  try {
+    localStorage.setItem(key, JSON.stringify({ players, lastChange, presets, tapPoints }));
+  } catch {}
+}
+
+function make(tag, className, text) {
+  const node = document.createElement(tag);
+  node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function showScore(score, value) {
+  const text = String(value);
+  if (score.textContent === text) return;
+  score.textContent = text;
+  score.style.setProperty('--score-scale', Math.min(1, 3 / text.length));
+}
+
+function changeScore(index, amount, score, animate = false) {
+  if (!amount) return;
+  const previous = players[index].score;
+  const total = previous + amount;
+  lastChange = { type: 'score', index, score: previous };
+  players[index].score = total;
+  save();
+  $('undo').disabled = false;
+
+  const animation = scoreAnimations.get(score);
+  if (animation !== undefined) cancelAnimationFrame(animation);
+  showScore(score, previous);
+  if (!animate || reducedMotion.matches) {
+    delete score.dataset.change;
+    showScore(score, total);
+    scoreAnimations.delete(score);
+    return;
+  }
+
+  score.dataset.change = amount > 0 ? 'gain' : 'loss';
+  const duration = Math.min(1000, Math.abs(amount) * 100);
+  const started = performance.now();
+  function tick(now) {
+    if (!score.isConnected) return;
+    const progress = Math.max(0, Math.min(1, (now - started) / duration));
+    const value = previous + Math.sign(amount) * Math.floor(Math.abs(amount) * progress);
+    showScore(score, value);
+    if (progress < 1) scoreAnimations.set(score, requestAnimationFrame(tick));
+    else {
+      delete score.dataset.change;
+      scoreAnimations.delete(score);
+    }
+  }
+  scoreAnimations.set(score, requestAnimationFrame(tick));
+}
+
+let clickAudio;
+let clickBuffer;
+const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+
+function enableClickAudio() {
+  if (!AudioContextClass) return;
+  if (!clickAudio) {
+    try {
+      clickAudio = new AudioContextClass({ latencyHint: 'interactive' });
+      const sampleRate = clickAudio.sampleRate;
+      clickBuffer = clickAudio.createBuffer(1, Math.ceil(sampleRate * .012), sampleRate);
+      const samples = clickBuffer.getChannelData(0);
+      for (let i = 0; i < samples.length; i++) {
+        const time = i / sampleRate;
+        samples[i] = .18 * Math.sin(2 * Math.PI * 1550 * time) * Math.exp(-410 * time);
+      }
+    } catch {
+      return;
+    }
+  }
+  if (clickAudio.state !== 'running') clickAudio.resume().catch(() => {});
+}
+
+for (const event of ['pointerdown', 'pointerup', 'touchstart', 'keydown']) {
+  document.addEventListener(event, enableClickAudio, { capture: true, passive: true });
+}
+
+function playScoreClicks(count) {
+  if (!count || !clickBuffer || clickAudio.state !== 'running') return;
+  const now = clickAudio.currentTime;
+  for (let i = 0; i < count; i++) {
+    const source = clickAudio.createBufferSource();
+    source.buffer = clickBuffer;
+    source.connect(clickAudio.destination);
+    source.start(now + i * .013);
+  }
+}
+
+function position(event, ring) {
+  const x = event.clientX - (ring.left + ring.width / 2);
+  const y = event.clientY - (ring.top + ring.height / 2);
+  return { radius: Math.hypot(x, y), angle: Math.atan2(y, x) };
+}
+
+function preview() {
+  const count = gesture.amount;
+  $('delta').value = count < 0 ? '−' + Math.abs(count) : '+' + count;
+}
+
+function start(event, index) {
+  if (editing || gesture || event.button !== 0) return;
+  stopDraw();
+  const card = event.currentTarget;
+  const ring = $('dial').getBoundingClientRect();
+  const { angle, radius } = position(event, ring);
+  const onGuide = radius >= ring.width * .18 && radius <= ring.width * .66;
+  gesture = {
+    id: event.pointerId, card, index, ring, angle: onGuide ? angle : null,
+    startX: event.clientX, startY: event.clientY, x: 0, y: 0, rotation: 0, amount: 0
+  };
+  card.setPointerCapture(event.pointerId);
+  card.parentElement.classList.add('moving');
+  $('seats').classList.add('scoring');
+  card.classList.add('active');
+  $('dial').classList.add('active');
+  $('deltaName').textContent = players[index].name;
+  $('deltaDisplay').hidden = false;
+  preview();
+}
+
+function move(event) {
+  if (gesture?.id !== event.pointerId) return;
+  gesture.x = event.clientX - gesture.startX;
+  gesture.y = event.clientY - gesture.startY;
+  gesture.card.style.transform = `translate(${gesture.x}px, ${gesture.y}px)`;
+  const samples = event.getCoalescedEvents?.();
+  let clicks = 0;
+  for (const sample of samples?.length ? samples : [event]) {
+    const { radius, angle } = position(sample, gesture.ring);
+    if (radius < gesture.ring.width * .18) {
+      gesture.angle = null;
+      continue;
+    }
+    if (gesture.angle === null && radius > gesture.ring.width * .66) continue;
+    if (gesture.angle !== null) {
+      const change = angle - gesture.angle;
+      gesture.rotation += Math.atan2(Math.sin(change), Math.cos(change));
+      const points = gesture.rotation * 10 / (Math.PI * 2);
+      const amount = Math.sign(points) * Math.round(Math.abs(points));
+      clicks += Math.abs(amount - gesture.amount);
+      gesture.amount = amount;
+    }
+    gesture.angle = angle;
+  }
+  playScoreClicks(clicks);
+  preview();
+}
+
+function finish(event, commit) {
+  if (gesture?.id !== event.pointerId) return;
+  if (commit) move(event);
+  const { card, index, amount, x, y } = gesture;
+  const slot = card.parentElement;
+  gesture = null;
+  card.classList.remove('active');
+  slot.classList.remove('moving');
+  $('seats').classList.remove('scoring');
+  $('dial').classList.remove('active');
+  $('deltaDisplay').hidden = true;
+  card.style.removeProperty('transform');
+  if ((x || y) && !reducedMotion.matches) {
+    slot.classList.add('returning');
+    const animation = card.animate([
+      { transform: `translate(${x}px, ${y}px)` },
+      { transform: 'translate(0, 0)' }
+    ], { duration: 180, easing: 'cubic-bezier(.2, .75, .3, 1)' });
+    const settle = () => slot.classList.remove('returning');
+    animation.onfinish = settle;
+    animation.oncancel = settle;
+  }
+  if (commit) changeScore(index, amount, card.querySelector('.score'), true);
+}
+
+function swap(from, to) {
+  if (to === from || to < 0 || to >= players.length) return;
+  [players[from], players[to]] = [players[to], players[from]];
+  if (lastChange?.type === 'score') {
+    if (lastChange.index === from) lastChange.index = to;
+    else if (lastChange.index === to) lastChange.index = from;
+  } else if (lastChange?.type === 'reset') {
+    const { scores } = lastChange;
+    [scores[from], scores[to]] = [scores[to], scores[from]];
+  }
+  save();
+  render(to);
+}
+
+function dragSeat(card, index) {
+  const slot = card.parentElement;
+  const distance = event => Math.hypot(event.clientX - dragging.x, event.clientY - dragging.y);
+
+  card.addEventListener('pointerdown', event => {
+    if (dragging || event.button !== 0) return;
+    dragging = {
+      id: event.pointerId, x: event.clientX, y: event.clientY,
+      moved: false, target: null
+    };
+    card.setPointerCapture(event.pointerId);
+  });
+
+  function moveSeat(event) {
+    if (dragging?.id !== event.pointerId || (!dragging.moved && distance(event) < 8)) return;
+    dragging.moved = true;
+    slot.classList.add('seat-drag');
+    card.style.transform = `translate(${event.clientX - dragging.x}px, ${event.clientY - dragging.y}px)`;
+    dragging.target?.classList.remove('target');
+    dragging.target = document.elementFromPoint(event.clientX, event.clientY)?.closest('.slot');
+    dragging.target?.classList.add('target');
+  }
+
+  function end(event, commit) {
+    if (dragging?.id !== event.pointerId) return;
+    if (commit) moveSeat(event);
+    const { moved, target } = dragging;
+    dragging = null;
+    target?.classList.remove('target');
+    slot.classList.remove('seat-drag');
+    card.style.removeProperty('transform');
+    if (!commit) return;
+    if (!moved) settings(index);
+    else if (target) swap(index, Number(target.dataset.index));
+  }
+
+  card.addEventListener('pointermove', moveSeat);
+  card.addEventListener('pointerup', event => end(event, true));
+  card.addEventListener('pointercancel', event => end(event, false));
+  card.addEventListener('lostpointercapture', event => end(event, false));
+  card.addEventListener('click', event => {
+    if (event.detail === 0 && !$('settings').open) settings(index);
+  });
+  card.addEventListener('keydown', event => {
+    const movement = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -1, ArrowDown: 1 }[event.key];
+    if (movement && !dragging) {
+      event.preventDefault();
+      swap(index, (index + movement + players.length) % players.length);
+    }
+  });
+}
+
+function settings(index) {
+  selected = index;
+  const player = players[index];
+  const unused = tones.map((_, color) => color).filter(color =>
+    !players.some(player => player?.color === color)
+  );
+  const color = player?.color ?? unused[Math.floor(Math.random() * unused.length)];
+  $('settingsTitle').textContent = player ? 'プレイヤー設定' : 'プレイヤーを追加';
+  $('name').value = player?.name ?? '';
+  $('palette').querySelector(`input[value="${color}"]`).checked = true;
+  $('settings').showModal();
+  $('name').focus();
+}
+
+function removePlayer(index) {
+  if (!window.confirm('このプレイヤーを削除する？')) return;
+  players[index] = null;
+  if (lastChange?.type === 'score' && lastChange.index === index) lastChange = null;
+  if (lastChange?.type === 'reset') lastChange.scores[index] = 0;
+  save();
+  render(index);
+}
+
+function render(focusIndex) {
+  stopDraw();
+  const slots = players.map((player, index) => {
+    const slot = make('div', 'slot');
+    slot.dataset.index = index;
+    if (!player) {
+      const empty = make(editing ? 'button' : 'div', 'empty', editing ? '＋' : undefined);
+      if (editing) {
+        empty.setAttribute('aria-label', 'この席にプレイヤーを追加');
+        empty.onclick = () => settings(index);
+      }
+      slot.append(empty);
+      return slot;
+    }
+    const card = make('button', 'player');
+    card.style.setProperty('--tone', tones[player.color]);
+    const score = make('strong', 'score');
+    showScore(score, player.score);
+    card.append(make('span', 'name', player.name), score);
+    card.addEventListener('contextmenu', event => event.preventDefault());
+    if (editing) {
+      const remove = make('button', 'remove-player', '−');
+      remove.setAttribute('aria-label', player.name + ' を削除');
+      remove.onclick = () => removePlayer(index);
+      slot.append(card, remove);
+      dragSeat(card, index);
+    } else {
+      if (tapPoints) {
+        card.classList.add('tap-scoring');
+        card.onclick = () => {
+          stopDraw();
+          changeScore(index, tapPoints, score, true);
+        };
+      } else {
+        card.addEventListener('pointerdown', event => start(event, index));
+        card.addEventListener('pointermove', move);
+        card.addEventListener('pointerup', event => finish(event, true));
+        card.addEventListener('pointercancel', event => finish(event, false));
+        card.addEventListener('lostpointercapture', event => finish(event, false));
+      }
+      card.addEventListener('keydown', event => {
+        const amount = { '+': 1, '-': -1, ArrowUp: 1, ArrowDown: -1 }[event.key];
+        if (amount && !gesture) {
+          event.preventDefault();
+          changeScore(index, amount, card.querySelector('.score'));
+        }
+      });
+      slot.append(card);
+    }
+    return slot;
+  });
+  slots.forEach((slot, position) => {
+    const angle = position * 2 * Math.PI / slots.length - Math.PI / 2;
+    slot.style.setProperty('--seat-x', (50 + 36 * Math.cos(angle)) + '%');
+    slot.style.setProperty('--seat-y', (50 + 36 * Math.sin(angle)) + '%');
+  });
+  $('seats').replaceChildren(...slots.filter((_, index) => editing || players[index]));
+  const editLabel = editing ? '完了' : '設定';
+  $('edit').setAttribute('aria-label', editLabel);
+  $('edit').setAttribute('aria-pressed', String(editing));
+  $('edit').title = editLabel;
+  $('undo').disabled = !lastChange;
+  $('undo').hidden = editing;
+  $('presets').hidden = !editing;
+  $('scoreMode').hidden = !editing;
+  renderScoreMode();
+  $('editActions').hidden = !editing;
+  $('drawPlayer').hidden = editing || !players.some(Boolean);
+  if (document.activeElement === document.body || editing) {
+    slots[focusIndex]?.querySelector('button')?.focus();
+  }
+}
+
+function renderScoreMode() {
+  const button = $('scoreMode');
+  const value = $('scoreModeValue');
+  const label = tapPoints ? '＋' + tapPoints : 'グルグル';
+  button.querySelector('svg').toggleAttribute('hidden', tapPoints !== 0);
+  value.hidden = tapPoints === 0;
+  value.textContent = label;
+  button.setAttribute('aria-label', '得点モードを切り替え（現在 ' + label + '）');
+  button.title = label;
+}
+
+$('scoreMode').onclick = () => {
+  if (!editing || dragging) return;
+  tapPoints = scoreModes[(scoreModes.indexOf(tapPoints) + 1) % scoreModes.length];
+  save();
+  renderScoreMode();
+};
+
+$('edit').onclick = () => {
+  if (gesture || dragging) return;
+  editing = !editing;
+  render();
+};
+$('undo').onclick = () => {
+  if (!lastChange || gesture || dragging) return;
+  if (lastChange.type === 'preset') {
+    players = lastChange.players;
+  } else if (lastChange.type === 'score' && players[lastChange.index]) {
+    players[lastChange.index].score = lastChange.score;
+  } else if (lastChange.type === 'reset') {
+    players.forEach((player, index) => {
+      if (player) player.score = lastChange.scores[index] ?? 0;
+    });
+  }
+  lastChange = null;
+  save();
+  render();
+};
+$('reset').onclick = () => {
+  if (window.confirm('全員の得点を0にする？')) {
+    lastChange = { type: 'reset', scores: players.map(player => player?.score ?? 0) };
+    players.forEach(player => { if (player) player.score = 0; });
+    save();
+    render();
+  }
+};
+function closeOnOutsideTap(dialog) {
+  if (dialog.closedBy === 'any') return;
+  let pressedOutside = false;
+  function isOutside(event) {
+    const bounds = dialog.getBoundingClientRect();
+    return event.target === dialog && (
+      event.clientX < bounds.left || event.clientX > bounds.right ||
+      event.clientY < bounds.top || event.clientY > bounds.bottom
+    );
+  }
+  dialog.addEventListener('pointerdown', event => { pressedOutside = isOutside(event); });
+  dialog.addEventListener('click', event => {
+    if (pressedOutside && isOutside(event)) dialog.close();
+    pressedOutside = false;
+  });
+}
+
+const presetDialog = $('presetDialog');
+const presetSaveDialog = $('presetSaveDialog');
+const presetList = $('presetList');
+closeOnOutsideTap(presetDialog);
+closeOnOutsideTap(presetSaveDialog);
+
+function renderPresets() {
+  presetList.replaceChildren(...presets.map((preset, index) => {
+    const row = make('div', 'preset-row');
+    const button = make('button', 'preset-item', preset.name);
+    button.type = 'button';
+    button.onclick = () => {
+      lastChange = { type: 'preset', players };
+      players = preset.seats.map(seat => seat ? { ...seat, score: 0 } : null);
+      save();
+      presetDialog.close();
+      render();
+    };
+    const remove = make('button', 'preset-remove', '−');
+    remove.type = 'button';
+    remove.setAttribute('aria-label', preset.name + ' を削除');
+    remove.onclick = () => {
+      presets.splice(index, 1);
+      save();
+      renderPresets();
+      const next = presetList.children[Math.min(index, presets.length - 1)];
+      (next?.querySelector('.preset-remove') ?? $('newPreset')).focus();
+    };
+    row.append(button, remove);
+    return row;
+  }));
+}
+
+$('presets').onclick = () => {
+  if (!editing || dragging) return;
+  renderPresets();
+  presetDialog.showModal();
+};
+
+$('newPreset').onclick = () => {
+  presetDialog.close();
+  $('presetName').value = '';
+  presetSaveDialog.showModal();
+};
+$('presetForm').onsubmit = event => {
+  event.preventDefault();
+  const name = $('presetName').value.trim();
+  if (!name) {
+    $('presetName').focus();
+    return;
+  }
+  const seats = players.map(player => player ? { name: player.name, color: player.color } : null);
+  presets.unshift({ name, seats });
+  save();
+  presetSaveDialog.close();
+};
+
+const dialog = $('settings');
+closeOnOutsideTap(dialog);
+$('name').addEventListener('keydown', event => {
+  if (event.key === 'Enter' && !event.isComposing && event.keyCode !== 229) {
+    event.preventDefault();
+    dialog.close();
+  }
+});
+dialog.addEventListener('close', () => {
+  const player = players[selected];
+  const name = $('name').value.trim() || player?.name || 'プレイヤー ' + (selected + 1);
+  const color = Number($('palette').querySelector('input:checked').value);
+  players[selected] = { name, score: player?.score ?? 0, color };
+  save();
+  render(selected);
+});
+
+paletteOrder.forEach(index => {
+  const name = colorNames[index];
+  const label = make('label', 'swatch');
+  label.style.setProperty('--swatch', tones[index]);
+  label.title = name;
+  const radio = make('input', 'swatch-radio');
+  radio.type = 'radio';
+  radio.name = 'color';
+  radio.value = index;
+  radio.setAttribute('aria-label', name);
+  radio.addEventListener('click', () => {
+    if (dialog.open) dialog.close();
+  });
+  label.append(radio);
+  $('palette').append(label);
+});
+
+// Safari can deliver native pinch events separately from pointer events.
+for (const type of ['gesturestart', 'gesturechange']) {
+  document.addEventListener(type, event => event.preventDefault(), { passive: false });
+}
+
+const toolTabs = [...document.querySelectorAll('.tool-tabs [role="tab"]')];
+
+function selectTool(activeTab) {
+  if (activeTab.id !== 'scoreTab') stopDraw();
+  for (const tab of toolTabs) {
+    const active = tab === activeTab;
+    tab.setAttribute('aria-selected', String(active));
+    tab.tabIndex = active ? 0 : -1;
+    $(tab.getAttribute('aria-controls')).hidden = !active;
+  }
+}
+
+toolTabs.forEach((tab, index) => {
+  tab.onclick = () => selectTool(tab);
+  tab.onkeydown = event => {
+    const destination = { ArrowLeft: 1 - index, ArrowRight: 1 - index, Home: 0, End: 1 }[event.key];
+    if (destination === undefined) return;
+    event.preventDefault();
+    selectTool(toolTabs[destination]);
+    toolTabs[destination].focus();
+  };
+});
+
+function stopDraw() {
+  if (!draw) return;
+  cancelAnimationFrame(draw.frame);
+  draw.blink?.cancel();
+  draw.highlight?.classList.remove('draw-highlight');
+  draw = null;
+  $('drawPlayer').removeAttribute('aria-disabled');
+}
+
+$('drawPlayer').onclick = () => {
+  if (gesture || dragging || editing || draw) return;
+  const cards = [...$('seats').querySelectorAll('.player')];
+  if (!cards.length) return;
+  const winner = Math.floor(Math.random() * cards.length);
+  const steps = cards.length * 2 + winner;
+  const started = performance.now();
+  const outcome = $('drawResult');
+  outcome.textContent = '';
+  $('drawPlayer').setAttribute('aria-disabled', 'true');
+  draw = { frame: 0, blink: null, highlight: null };
+
+  function highlight(card) {
+    if (card === draw.highlight) return;
+    draw.highlight?.classList.remove('draw-highlight');
+    draw.highlight = card;
+    card.classList.add('draw-highlight');
+  }
+
+  function advance(now) {
+    const progress = Math.min(1, Math.max(0, (now - started) / 2000));
+    if (progress < 1) {
+      const step = Math.min(steps - 1, Math.floor(steps * (1 - (1 - progress) ** 1.5)));
+      if (!reducedMotion.matches) highlight(cards[step % cards.length]);
+      draw.frame = requestAnimationFrame(advance);
+      return;
+    }
+    const card = cards[winner];
+    highlight(card);
+    outcome.textContent = '抽選結果 ' + players[Number(card.parentElement.dataset.index)].name;
+    const color = getComputedStyle(card).outlineColor;
+    draw.blink = card.animate([
+      { outlineColor: color, offset: 0, easing: 'steps(1, end)' },
+      { outlineColor: reducedMotion.matches ? color : 'transparent', offset: .55 },
+      { outlineColor: reducedMotion.matches ? color : 'transparent', offset: 1 }
+    ], { duration: 300, iterations: 3 });
+    draw.blink.onfinish = stopDraw;
+  }
+  draw.frame = requestAnimationFrame(advance);
+};
+
+// Also suppress the page's native bounce in older iOS browsers.
+document.querySelector('main').addEventListener('touchmove', event => {
+  if (event.cancelable) event.preventDefault();
+}, { passive: false });
+
+let spinAngle = 0;
+let spinning = false;
+$('spin').onclick = async () => {
+  if (spinning) return;
+  spinning = true;
+  $('spin').setAttribute('aria-disabled', 'true');
+  const target = Math.random() * 360;
+  const travel = (target - spinAngle + 360) % 360;
+  const arrow = $('rouletteArrow');
+  const from = `rotate(${spinAngle}deg)`;
+  const to = reducedMotion.matches ? from : `rotate(${spinAngle + 4 * 360 + travel}deg)`;
+  await arrow.animate([
+    { transform: from }, { transform: to }
+  ], { duration: 2000, easing: 'cubic-bezier(.12, .7, .2, 1)' }).finished;
+  spinAngle = target;
+  arrow.style.transform = `rotate(${spinAngle}deg)`;
+  spinning = false;
+  $('spin').setAttribute('aria-disabled', 'false');
+};
+
+render();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
