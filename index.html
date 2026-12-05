@@ -7,9 +7,9 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./icon-192.png">
 <link rel="icon" href="./icon-192.png">
-<link rel="stylesheet" href="./style.css?v=19">
+<link rel="stylesheet" href="./style.css?v=20">
 <title>卓上スコア</title>
-<script src="./app.js?v=19" defer></script>
+<script src="./app.js?v=20" defer></script>
 </head>
 <body>
 <main>
@@ -39,7 +39,10 @@
 </section>
 <footer id="editActions" hidden><button id="reset">全得点をリセット</button><button id="deletePlayers" type="button">全プレイヤーを削除</button></footer>
 </div>
-<div id="timerPanel" class="tool-panel timer-panel" role="tabpanel" aria-labelledby="timerTab" hidden>
+<div id="timerPanel" data-state="setup" class="tool-panel timer-panel" role="tabpanel" aria-labelledby="timerTab" hidden>
+<div id="timerLiquid" aria-hidden="true">
+<svg viewBox="0 0 600 32" preserveAspectRatio="none"><path d="M0 13Q75 -1 150 13T300 13T450 13T600 13V32H0Z"/></svg>
+</div>
 <div id="timerSetup">
 <div class="timer-wheels">
 <div class="timer-wheel" id="timerMinutes" role="spinbutton" tabindex="0" aria-label="分" aria-valuemin="0" aria-valuemax="99">
@@ -53,9 +56,6 @@
 <button id="timerStart" type="button">スタート</button>
 </div>
 <div id="timerRun" hidden>
-<div id="timerLiquid" aria-hidden="true">
-<svg viewBox="0 0 600 32" preserveAspectRatio="none"><path d="M0 13Q75 -1 150 13T300 13T450 13T600 13V32H0Z"/></svg>
-</div>
 <button id="timerTime" type="button" aria-label="タイマーを一時停止"><span role="timer" id="timerReadout"></span></button>
 <button id="timerReset" type="button" hidden>リセット</button>
 <p class="sr-only" id="timerStatus" role="status"></p>

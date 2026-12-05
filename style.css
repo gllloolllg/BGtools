@@ -98,7 +98,7 @@ dialog,#presetList{overscroll-behavior:contain}
 :root{font-family:"Kiwi Maru",serif;--number-font:"Luckiest Guy","Kiwi Maru",sans-serif}
 .score,.score[data-change],#delta,#scoreModeValue,.timer-wheel,.timer-colon,#timerReadout{font-family:var(--number-font);font-weight:400}
 #editActions{justify-content:space-between}
-.timer-panel{display:grid;place-items:center;min-height:240px}
+.timer-panel{position:relative;isolation:isolate;display:grid;place-items:center;min-height:240px;overflow:hidden;background:#1b342c;--water-level:100%}
 #timerSetup{text-align:center}
 .timer-wheels{display:flex;align-items:center;justify-content:center;gap:clamp(6px,3vw,16px)}
 .timer-wheel{display:grid;place-items:center;gap:3px;min-width:1.55em;padding:6px 8px;font-size:clamp(46px,14vw,78px);line-height:1;cursor:ns-resize;touch-action:none}
@@ -108,22 +108,23 @@ dialog,#presetList{overscroll-behavior:contain}
 .timer-wheel:focus-visible{outline:2px solid #f0d28d}
 #timerStart{margin-top:17px}
 #timerStart,#timerReset{min-width:112px;border:0;background:#375d4d;color:#fff6e0}
-#timerRun{position:relative;isolation:isolate;display:grid;place-items:center;width:100%;height:100%;min-height:240px;overflow:hidden;background:#1b342c;--water-level:100%}
+#timerRun{position:relative;display:grid;place-items:center;width:100%;height:100%;min-height:240px}
 #timerLiquid{position:absolute;z-index:-1;bottom:0;left:0;width:100%;height:var(--water-level);background:linear-gradient(#438c88,#245b70);color:#438c88;pointer-events:none}
+#timerPanel[data-state="setup"] #timerLiquid{transition:height .65s ease-out}
 #timerLiquid svg{position:absolute;left:0;top:-20px;width:200%;height:23px;fill:currentColor;animation:timer-wave 3.2s linear infinite}
 @keyframes timer-wave{to{transform:translateX(-50%)}}
-#timerRun[data-state="paused"] #timerLiquid{background:repeating-linear-gradient(132deg,#ffffff24 0 1px,transparent 2px 35px),repeating-linear-gradient(28deg,#ffffff1c 0 1px,transparent 2px 56px),linear-gradient(#b3e2ee,#477c98);color:#b3e2ee}
-#timerRun[data-state="paused"] #timerLiquid svg{animation-play-state:paused}
-#timerRun[data-state="done"] #timerLiquid{visibility:hidden}
+#timerPanel[data-state="paused"] #timerLiquid{background:repeating-linear-gradient(132deg,#ffffff24 0 1px,transparent 2px 35px),repeating-linear-gradient(28deg,#ffffff1c 0 1px,transparent 2px 56px),linear-gradient(#b3e2ee,#477c98);color:#b3e2ee}
+#timerPanel[data-state="paused"] #timerLiquid svg{animation-play-state:paused}
+#timerPanel[data-state="done"] #timerLiquid{visibility:hidden}
 #timerTime{position:absolute;inset:0;display:grid;place-items:center;z-index:1;background:transparent;border:0;padding:8px 12px;color:#fff9e9;text-shadow:0 3px 12px #102921}
 #timerReadout{display:block;font-size:clamp(64px,20vw,126px);line-height:1}
 #timerReset{position:absolute;bottom:9%;z-index:2}
-@media(prefers-reduced-motion:reduce){#timerLiquid svg{animation:none}}
+@media(prefers-reduced-motion:reduce){#timerLiquid svg{animation:none}#timerPanel[data-state="setup"] #timerLiquid{transition:none}}
 
 .player{position:relative}
-.drag-delta{display:none;position:absolute;top:0;left:0;pointer-events:none;padding:4px 7px 2px;background:#172a24;color:#fff0ae;border-radius:7px;font:400 clamp(14px,5vw,22px)/1 var(--number-font)}
+.drag-delta{display:none;position:absolute;top:5%;left:6%;transform:translate(-56%,-84%);pointer-events:none;color:#fff0ae;text-shadow:0 1px 3px #102921;font:400 clamp(14px,5vw,22px)/1 var(--number-font)}
 .player.active .drag-delta{display:block}
 #timerTime:focus-visible{outline-offset:-4px}
-#timerRun[data-state="done"]{background:#8b2434;animation:timer-expired .8s steps(1,end) 3}
+#timerPanel[data-state="done"]{background:#8b2434;animation:timer-expired .8s steps(1,end) 3}
 @keyframes timer-expired{50%{background:#3d1721}}
-@media(prefers-reduced-motion:reduce){#timerRun[data-state="done"]{animation:none}}
+@media(prefers-reduced-motion:reduce){#timerPanel[data-state="done"]{animation:none}}

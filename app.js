@@ -626,6 +626,7 @@ const timerWheels = [
   { element: $('timerSeconds'), value: 0, max: 59 }
 ];
 const timerStart = $('timerStart');
+const timerPanel = $('timerPanel');
 const timerRun = $('timerRun');
 const timerTime = $('timerTime');
 const timerReadout = $('timerReadout');
@@ -683,12 +684,12 @@ function updateTimer() {
   const seconds = Math.ceil(timerRemaining / 1000);
   const readout = twoDigits(Math.floor(seconds / 60)) + ':' + twoDigits(seconds % 60);
   if (timerReadout.textContent !== readout) timerReadout.textContent = readout;
-  timerRun.style.setProperty('--water-level', (timerRemaining / timerTotal * 100) + '%');
+  timerPanel.style.setProperty('--water-level', (timerRemaining / timerTotal * 100) + '%');
 }
 
 function setTimerState(state) {
   timerState = state;
-  timerRun.dataset.state = state;
+  timerPanel.dataset.state = state;
   $('timerSetup').hidden = state !== 'setup';
   timerRun.hidden = state === 'setup';
   timerReset.hidden = state === 'running';
@@ -737,6 +738,7 @@ timerTime.onclick = () => {
 
 timerReset.onclick = () => {
   setTimerState('setup');
+  timerPanel.style.setProperty('--water-level', '100%');
   timerStatus.textContent = '';
   timerStart.focus({ preventScroll: true });
 };
