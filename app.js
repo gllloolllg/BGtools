@@ -621,26 +621,6 @@ document.querySelector('main').addEventListener('touchmove', event => {
   if (event.cancelable) event.preventDefault();
 }, { passive: false });
 
-let spinAngle = 0;
-let spinning = false;
-$('spin').onclick = async () => {
-  if (spinning) return;
-  spinning = true;
-  $('spin').setAttribute('aria-disabled', 'true');
-  const target = Math.random() * 360;
-  const travel = (target - spinAngle + 360) % 360;
-  const arrow = $('rouletteArrow');
-  const from = `rotate(${spinAngle}deg)`;
-  const to = reducedMotion.matches ? from : `rotate(${spinAngle + 4 * 360 + travel}deg)`;
-  await arrow.animate([
-    { transform: from }, { transform: to }
-  ], { duration: 2000, easing: 'cubic-bezier(.12, .7, .2, 1)' }).finished;
-  spinAngle = target;
-  arrow.style.transform = `rotate(${spinAngle}deg)`;
-  spinning = false;
-  $('spin').setAttribute('aria-disabled', 'false');
-};
-
 const timerWheels = [
   { element: $('timerMinutes'), value: 1, max: 99 },
   { element: $('timerSeconds'), value: 0, max: 59 }
@@ -762,4 +742,32 @@ timerReset.onclick = () => {
 };
 
 render();
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
+if ('serviceWorker' in navigator) {
+  const workers = navigator.serviceWorker;
+  let controller = workers.controller;
+  let updateReady = false;
+  const registration = workers.register('./sw.js', { updateViaCache: 'none' });
+
+  function refreshIfIdle() {
+    if (!updateReady || document.hidden || editing || gesture || dragging || draw ||
+        timerState !== 'setup' || document.querySelector('dialog[open]')) return;
+    updateReady = false;
+    location.reload();
+  }
+
+  function checkForUpdate() {
+    if (document.hidden) return;
+    refreshIfIdle();
+    registration.then(worker => worker.update()).catch(() => {});
+  }
+
+  workers.addEventListener('controllerchange', () => {
+    if (controller && controller !== workers.controller) updateReady = true;
+    controller = workers.controller;
+    refreshIfIdle();
+  });
+  document.addEventListener('visibilitychange', checkForUpdate);
+  window.addEventListener('focus', checkForUpdate);
+  window.addEventListener('online', checkForUpdate);
+  registration.catch(() => {});
+}

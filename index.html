@@ -7,9 +7,9 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./icon-192.png">
 <link rel="icon" href="./icon-192.png">
-<link rel="stylesheet" href="./style.css?v=18">
+<link rel="stylesheet" href="./style.css?v=19">
 <title>卓上スコア</title>
-<script src="./app.js?v=18" defer></script>
+<script src="./app.js?v=19" defer></script>
 </head>
 <body>
 <main>
@@ -39,11 +39,6 @@
 </section>
 <footer id="editActions" hidden><button id="reset">全得点をリセット</button><button id="deletePlayers" type="button">全プレイヤーを削除</button></footer>
 </div>
-<div id="roulettePanel" class="tool-panel roulette-panel" role="tabpanel" aria-labelledby="rouletteTab" hidden>
-<button id="spin" type="button" aria-label="ルーレットを回す">
-<svg id="rouletteArrow" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 12 68 43H55v36a5 5 0 0 1-10 0V43H32z"/></svg>
-</button>
-</div>
 <div id="timerPanel" class="tool-panel timer-panel" role="tabpanel" aria-labelledby="timerTab" hidden>
 <div id="timerSetup">
 <div class="timer-wheels">
@@ -55,7 +50,6 @@
 <span class="wheel-before" aria-hidden="true"></span><span class="wheel-current" aria-hidden="true"></span><span class="wheel-after" aria-hidden="true"></span>
 </div>
 </div>
-<p class="timer-hint">上下にスワイプして時間を設定</p>
 <button id="timerStart" type="button">スタート</button>
 </div>
 <div id="timerRun" hidden>
@@ -70,9 +64,6 @@
 <nav class="tool-tabs" role="tablist" aria-label="ボードゲーム用ツール">
 <button id="scoreTab" class="icon-button" type="button" role="tab" aria-selected="true" aria-controls="scorePanel" aria-label="得点" title="得点">
 <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8m-8 5h1m6 0h1m-8 4h1m6 0h1"/></svg>
-</button>
-<button id="rouletteTab" class="icon-button" type="button" role="tab" aria-selected="false" aria-controls="roulettePanel" aria-label="ルーレット" title="ルーレット" tabindex="-1">
-<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m12 7 2.5 4H12v6m0-10-2.5 4H12"/></svg>
 </button>
 <button id="timerTab" class="icon-button" type="button" role="tab" aria-selected="false" aria-controls="timerPanel" aria-label="カウントダウンタイマー" title="カウントダウンタイマー" tabindex="-1">
 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12M6 21h12M8 3v3c0 2 2 4 4 6-2 2-4 4-4 6v3m8-18v3c0 2-2 4-4 6 2 2 4 4 4 6v3M9 18h6"/></svg>
