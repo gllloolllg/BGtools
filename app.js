@@ -10,6 +10,7 @@ let presets = [];
 let editing = false;
 const scoreModes = [0, 1, 10, 100];
 let tapPoints = 0;
+let countdownEnabled = false;
 const diceSides = [2, 4, 6, 8, 10, 12];
 let diceCounts = [0, 0, 1, 0, 0, 0];
 let selected = -1;
@@ -25,6 +26,7 @@ try {
   if (Array.isArray(data?.rounds)) rounds = data.rounds;
   if (Array.isArray(data?.presets)) presets = data.presets;
   if (scoreModes.includes(data?.tapPoints)) tapPoints = data.tapPoints;
+  countdownEnabled = data?.countdownEnabled === true;
   if (Array.isArray(data?.diceCounts) && data.diceCounts.length === diceSides.length &&
       data.diceCounts.every(count => Number.isInteger(count) && count >= 0 && count <= 6)) {
     diceCounts = data.diceCounts;
@@ -33,7 +35,7 @@ try {
 
 function save() {
   try {
-    localStorage.setItem(key, JSON.stringify({ players, lastChange, rounds, presets, tapPoints, diceCounts }));
+    localStorage.setItem(key, JSON.stringify({ players, lastChange, rounds, presets, tapPoints, diceCounts, countdownEnabled }));
   } catch {}
 }
 
@@ -516,17 +518,16 @@ $('roundHistory').onclick = () => {
   }
   header.lastElementChild.setAttribute('aria-label', '合計得点');
   const body = roundTable.createTBody();
-  for (const [id, name] of roster) {
+  const standings = [...roster].map(([id, name]) => {
+    const scores = columns.map(column => column.get(id)?.score);
+    return { name, scores, total: scores.reduce((sum, score) => sum + (score ?? 0), 0) };
+  }).sort((a, b) => b.total - a.total);
+  for (const { name, scores, total } of standings) {
     const row = body.insertRow();
     const heading = make('th', '', name);
     heading.scope = 'row';
     row.append(heading);
-    let total = 0;
-    for (const column of columns) {
-      const score = column.get(id)?.score;
-      row.insertCell().textContent = score ?? '–';
-      total += score ?? 0;
-    }
+    for (const score of scores) row.insertCell().textContent = score ?? '–';
     row.insertCell().textContent = total;
   }
   roundDialog.showModal();
@@ -738,6 +739,13 @@ const timerWheels = [
   { element: $('timerSeconds'), value: 0, max: 59 }
 ];
 const timerStart = $('timerStart');
+const timerCountdown = $('timerCountdown');
+timerCountdown.checked = countdownEnabled;
+timerCountdown.onchange = () => {
+  countdownEnabled = timerCountdown.checked;
+  save();
+};
+const countdownSeconds = [180, 60, 10, 5, 4, 3, 2, 1];
 const timerPanel = $('timerPanel');
 const timerRun = $('timerRun');
 const timerTime = $('timerTime');
@@ -748,6 +756,8 @@ let timerTotal = 0;
 let timerRemaining = 0;
 let timerDeadline = 0;
 let timerFrame = 0;
+let timerCueTimeout = 0;
+let pendingTimerCues = [];
 let timerState = 'setup';
 
 const twoDigits = value => String(value).padStart(2, '0');
@@ -809,27 +819,77 @@ function setTimerState(state) {
   timerTime.setAttribute('aria-disabled', String(state === 'done'));
 }
 
+function playTimerCue(seconds) {
+  if (clickAudio?.state !== 'running') return;
+  const now = clickAudio.currentTime;
+  const pitches = seconds === 0 ? [659, 880] : [seconds > 10 ? 523 : 740];
+  pitches.forEach((frequency, index) => {
+    const start = now + index * .17;
+    const end = start + (seconds === 0 ? .23 : .12);
+    const tone = clickAudio.createOscillator();
+    const volume = clickAudio.createGain();
+    tone.frequency.value = frequency;
+    volume.gain.setValueAtTime(.0001, start);
+    volume.gain.exponentialRampToValueAtTime(.18, start + .012);
+    volume.gain.exponentialRampToValueAtTime(.0001, end);
+    tone.connect(volume).connect(clickAudio.destination);
+    tone.start(start);
+    tone.stop(end);
+  });
+}
+
+function finishTimer() {
+  if (timerState !== 'running') return;
+  cancelAnimationFrame(timerFrame);
+  clearTimeout(timerCueTimeout);
+  timerRemaining = 0;
+  updateTimer();
+  setTimerState('done');
+  timerStatus.textContent = '時間切れ';
+  playTimerCue(0);
+}
+
+function scheduleTimerCue() {
+  const next = pendingTimerCues[0] ?? 0;
+  const delay = Math.max(0, Math.ceil(timerDeadline - performance.now() - next * 1000));
+  timerCueTimeout = setTimeout(() => {
+    if (timerState !== 'running') return;
+    const remaining = timerDeadline - performance.now();
+    if (remaining <= 0) {
+      finishTimer();
+      return;
+    }
+    let cue;
+    while (pendingTimerCues.length && remaining <= pendingTimerCues[0] * 1000) {
+      cue = pendingTimerCues.shift();
+    }
+    if (cue !== undefined) playTimerCue(cue);
+    scheduleTimerCue();
+  }, delay);
+}
+
 function tickTimer(now) {
   timerRemaining = Math.max(0, timerDeadline - now);
-  updateTimer();
-  if (timerRemaining > 0) {
-    timerFrame = requestAnimationFrame(tickTimer);
-  } else {
-    setTimerState('done');
-    timerStatus.textContent = '時間切れ';
+  if (!timerRemaining) {
+    finishTimer();
+    return;
   }
+  updateTimer();
+  timerFrame = requestAnimationFrame(tickTimer);
 }
 
 function runTimer() {
   timerDeadline = performance.now() + timerRemaining;
   setTimerState('running');
   timerFrame = requestAnimationFrame(tickTimer);
+  scheduleTimerCue();
 }
 
 timerStart.onclick = () => {
   timerTotal = (timerWheels[0].value * 60 + timerWheels[1].value) * 1000;
   if (!timerTotal) return;
   timerRemaining = timerTotal;
+  pendingTimerCues = countdownEnabled ? countdownSeconds.filter(seconds => seconds * 1000 <= timerTotal) : [];
   timerStatus.textContent = '';
   updateTimer();
   runTimer();
@@ -841,10 +901,14 @@ timerTime.onclick = () => {
     runTimer();
   } else if (timerState === 'running') {
     cancelAnimationFrame(timerFrame);
+    clearTimeout(timerCueTimeout);
     timerRemaining = Math.max(0, timerDeadline - performance.now());
-    updateTimer();
-    setTimerState(timerRemaining ? 'paused' : 'done');
-    if (!timerRemaining) timerStatus.textContent = '時間切れ';
+    if (timerRemaining) {
+      updateTimer();
+      setTimerState('paused');
+    } else {
+      finishTimer();
+    }
   }
 };
 
