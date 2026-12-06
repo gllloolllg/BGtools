@@ -5,6 +5,7 @@ const paletteOrder = [3, 0, 1, 2, 4, 5];
 const key = 'tabletop-dial-v1';
 let players = tones.map((_, index) => ({ name: 'プレイヤー ' + (index + 1), score: 0, color: index }));
 let lastChange = null;
+let rounds = [];
 let presets = [];
 let editing = false;
 const scoreModes = [0, 1, 10, 100];
@@ -21,6 +22,7 @@ const scoreAnimations = new WeakMap();
 try {
   const data = JSON.parse(localStorage.getItem(key));
   if (data?.players?.length === 6) ({ players, lastChange } = data);
+  if (Array.isArray(data?.rounds)) rounds = data.rounds;
   if (Array.isArray(data?.presets)) presets = data.presets;
   if (scoreModes.includes(data?.tapPoints)) tapPoints = data.tapPoints;
   if (Array.isArray(data?.diceCounts) && data.diceCounts.length === diceSides.length &&
@@ -31,7 +33,7 @@ try {
 
 function save() {
   try {
-    localStorage.setItem(key, JSON.stringify({ players, lastChange, presets, tapPoints, diceCounts }));
+    localStorage.setItem(key, JSON.stringify({ players, lastChange, rounds, presets, tapPoints, diceCounts }));
   } catch {}
 }
 
@@ -49,6 +51,10 @@ function showScore(score, value) {
   score.style.setProperty('--score-scale', Math.min(1, 3 / text.length));
 }
 
+function pastPoints(playerId) {
+  return rounds.reduce((sum, round) => sum + (round.find(entry => entry.id === playerId)?.score ?? 0), 0);
+}
+
 function changeScore(index, amount, score, animate = false) {
   if (!amount) return;
   const previous = players[index].score;
@@ -60,10 +66,16 @@ function changeScore(index, amount, score, animate = false) {
 
   const animation = scoreAnimations.get(score);
   if (animation !== undefined) cancelAnimationFrame(animation);
-  showScore(score, previous);
+  const totalLabel = score.parentElement.querySelector('.round-total');
+  const past = totalLabel ? pastPoints(players[index].id) : 0;
+  function update(value) {
+    showScore(score, value);
+    if (totalLabel) totalLabel.textContent = String(past + value);
+  }
+  update(previous);
   if (!animate || reducedMotion.matches) {
     delete score.dataset.change;
-    showScore(score, total);
+    update(total);
     scoreAnimations.delete(score);
     return;
   }
@@ -75,7 +87,7 @@ function changeScore(index, amount, score, animate = false) {
     if (!score.isConnected) return;
     const progress = Math.max(0, Math.min(1, (now - started) / duration));
     const value = previous + Math.sign(amount) * Math.floor(Math.abs(amount) * progress);
-    showScore(score, value);
+    update(value);
     if (progress < 1) scoreAnimations.set(score, requestAnimationFrame(tick));
     else {
       delete score.dataset.change;
@@ -314,11 +326,17 @@ function render(focusIndex) {
       slot.append(empty);
       return slot;
     }
+    player.id ??= crypto.randomUUID();
     const card = make('button', 'player');
     card.style.setProperty('--tone', tones[player.color]);
     const score = make('strong', 'score');
     showScore(score, player.score);
     card.append(make('span', 'name', player.name), score);
+    if (rounds.length) {
+      const total = make('span', 'round-total', String(pastPoints(player.id) + player.score));
+      total.title = '合計得点';
+      card.append(total);
+    }
     card.addEventListener('contextmenu', event => event.preventDefault());
     if (editing) {
       const remove = make('button', 'remove-player', '−');
@@ -370,6 +388,9 @@ function render(focusIndex) {
   $('scoreMode').hidden = !editing;
   renderScoreMode();
   $('editActions').hidden = !editing;
+  $('roundActions').hidden = editing;
+  $('roundHistory').hidden = !rounds.length;
+  $('nextRound').disabled = !players.some(Boolean);
   $('deletePlayers').disabled = !players.some(Boolean);
   $('drawPlayer').hidden = editing || !players.some(Boolean);
   if (document.activeElement === document.body || editing) {
@@ -404,9 +425,16 @@ $('undo').onclick = () => {
   if (!lastChange || gesture || dragging) return;
   if (lastChange.type === 'preset' || lastChange.type === 'deletePlayers') {
     players = lastChange.players;
+    rounds = lastChange.rounds ?? [];
+  } else if (lastChange.type === 'round') {
+    const previous = rounds.pop();
+    players.forEach(player => {
+      if (player) player.score = previous?.find(entry => entry.id === player.id)?.score ?? 0;
+    });
   } else if (lastChange.type === 'score' && players[lastChange.index]) {
     players[lastChange.index].score = lastChange.score;
   } else if (lastChange.type === 'reset') {
+    rounds = lastChange.rounds ?? [];
     players.forEach((player, index) => {
       if (player) player.score = lastChange.scores[index] ?? 0;
     });
@@ -416,8 +444,9 @@ $('undo').onclick = () => {
   render();
 };
 $('reset').onclick = () => {
-  if (window.confirm('全員の得点を0にする？')) {
-    lastChange = { type: 'reset', scores: players.map(player => player?.score ?? 0) };
+  if (window.confirm(rounds.length ? '全ラウンドの得点をリセットする？' : '全員の得点を0にする？')) {
+    lastChange = { type: 'reset', scores: players.map(player => player?.score ?? 0), rounds };
+    rounds = [];
     players.forEach(player => { if (player) player.score = 0; });
     save();
     render();
@@ -425,7 +454,8 @@ $('reset').onclick = () => {
 };
 $('deletePlayers').onclick = () => {
   if (!window.confirm('全プレイヤーを削除する？')) return;
-  lastChange = { type: 'deletePlayers', players };
+  lastChange = { type: 'deletePlayers', players, rounds };
+  rounds = [];
   players = players.map(() => null);
   save();
   render();
@@ -448,6 +478,59 @@ function closeOnOutsideTap(dialog) {
   });
 }
 
+const roundDialog = $('roundDialog');
+const roundTable = $('roundTable');
+closeOnOutsideTap(roundDialog);
+$('closeRounds').onclick = () => roundDialog.close();
+
+$('nextRound').onclick = () => {
+  if (editing || gesture || dragging || !players.some(Boolean)) return;
+  const recorded = players.filter(Boolean).map(({ id, name, score }) => ({ id, name, score }));
+  rounds.push(recorded);
+  lastChange = { type: 'round' };
+  players.forEach(player => { if (player) player.score = 0; });
+  save();
+  render();
+};
+
+$('roundHistory').onclick = () => {
+  if (editing || gesture || !rounds.length) return;
+  const current = players.filter(Boolean);
+  const columns = [...rounds, current].map(round => new Map(round.map(entry => [entry.id, entry])));
+  const roster = new Map(current.map(player => [player.id, player.name]));
+  for (const round of [...rounds].reverse()) {
+    for (const { id, name } of round) {
+      if (!roster.has(id)) roster.set(id, name);
+    }
+  }
+
+  roundTable.replaceChildren();
+  const header = roundTable.createTHead().insertRow();
+  const labels = ['プレイヤー', ...columns.map((_, index) => 'R' + (index + 1)), 'Σ'];
+  for (const label of labels) {
+    const cell = make('th', '', label);
+    cell.scope = 'col';
+    header.append(cell);
+  }
+  header.lastElementChild.setAttribute('aria-label', '合計得点');
+  const body = roundTable.createTBody();
+  for (const [id, name] of roster) {
+    const row = body.insertRow();
+    const heading = make('th', '', name);
+    heading.scope = 'row';
+    row.append(heading);
+    let total = 0;
+    for (const column of columns) {
+      const score = column.get(id)?.score;
+      row.insertCell().textContent = score ?? '–';
+      total += score ?? 0;
+    }
+    row.insertCell().textContent = total;
+  }
+  roundDialog.showModal();
+  $('roundScroll').scrollLeft = 0;
+};
+
 const presetDialog = $('presetDialog');
 const presetSaveDialog = $('presetSaveDialog');
 const presetList = $('presetList');
@@ -460,7 +543,8 @@ function renderPresets() {
     const button = make('button', 'preset-item', preset.name);
     button.type = 'button';
     button.onclick = () => {
-      lastChange = { type: 'preset', players };
+      lastChange = { type: 'preset', players, rounds };
+      rounds = [];
       players = preset.seats.map(seat => seat ? { ...seat, score: 0 } : null);
       save();
       presetDialog.close();
@@ -518,7 +602,7 @@ dialog.addEventListener('close', () => {
   const player = players[selected];
   const name = $('name').value.trim() || player?.name || 'プレイヤー ' + (selected + 1);
   const color = Number($('palette').querySelector('input:checked').value);
-  players[selected] = { name, score: player?.score ?? 0, color };
+  players[selected] = { id: player?.id ?? crypto.randomUUID(), name, score: player?.score ?? 0, color };
   save();
   render(selected);
 });

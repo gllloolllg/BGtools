@@ -8,9 +8,9 @@
 <link rel="apple-touch-icon" sizes="180x180" href="./icons/board-180.png">
 <link rel="icon" type="image/png" sizes="32x32" href="./icons/board-32.png">
 <link rel="icon" type="image/svg+xml" sizes="any" href="./icons/board.svg">
-<link rel="stylesheet" href="./style.css?v=24">
+<link rel="stylesheet" href="./style.css?v=25">
 <title>卓上スコア</title>
-<script src="./app.js?v=24" defer></script>
+<script src="./app.js?v=25" defer></script>
 </head>
 <body>
 <main>
@@ -38,7 +38,19 @@
 <p id="drawResult" class="sr-only" role="status"></p>
 </div>
 </section>
-<footer id="editActions" hidden><button id="reset">全得点をリセット</button><button id="deletePlayers" type="button">全プレイヤーを削除</button></footer>
+<footer class="score-actions">
+<div id="editActions" hidden>
+<button id="reset">全得点をリセット</button><button id="deletePlayers" type="button">全プレイヤーを削除</button>
+</div>
+<div id="roundActions">
+<button id="roundHistory" class="icon-button" type="button" aria-label="ラウンドの得点表" title="ラウンドの得点表" aria-haspopup="dialog" hidden>
+<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="1"/><path d="M3 10h18M3 14.5h18M9 5v14m6-14v14"/></svg>
+</button>
+<button id="nextRound" class="icon-button" type="button" aria-label="次のラウンド" title="次のラウンド">
+<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
+</button>
+</div>
+</footer>
 </div>
 <div id="timerPanel" data-state="setup" class="tool-panel timer-panel" role="tabpanel" aria-labelledby="timerTab" hidden>
 <div id="timerLiquid" aria-hidden="true">
@@ -111,6 +123,15 @@
 <label class="name-field">プリセット名<input type="text" id="presetName" maxlength="40" required autofocus></label>
 <button type="submit">保存</button>
 </form>
+</dialog>
+<dialog id="roundDialog" closedby="any" aria-labelledby="roundTitle">
+<div class="round-dialog-header">
+<h2 id="roundTitle">ラウンド得点</h2>
+<button id="closeRounds" class="icon-button" type="button" aria-label="得点表を閉じる">
+<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+</button>
+</div>
+<div id="roundScroll" tabindex="0" role="region" aria-label="ラウンド別得点"><table id="roundTable"></table></div>
 </dialog>
 <dialog id="diceSettings" closedby="any" aria-label="サイコロ設定">
 <button id="closeDiceSettings" class="icon-button" type="button" aria-label="設定を閉じる">

@@ -59,7 +59,6 @@ dialog legend{margin-bottom:7px}
 #palette{display:flex;flex-wrap:wrap;gap:10px}
 .swatch-radio{appearance:none;display:block;margin:0;width:34px;height:34px;border:2px solid transparent;border-radius:50%;background:var(--swatch);cursor:pointer}
 .swatch-radio:checked{border-color:#172a24;box-shadow:0 0 0 2px #f8f3e5}
-footer[hidden]{display:flex!important;visibility:hidden}
 
 .preset-dialog{border:0;border-radius:0;background:#224036}
 .preset-dialog button,#presetName{border:0;border-radius:0}
@@ -97,7 +96,7 @@ dialog,#presetList{overscroll-behavior:contain}
 @font-face{font-family:"Luckiest Guy";src:url("./fonts/luckiest-guy.ttf") format("truetype");font-weight:400;font-display:swap}
 :root{font-family:"Kiwi Maru",serif;--number-font:"Luckiest Guy","Kiwi Maru",sans-serif}
 .score,.score[data-change],#delta,#scoreModeValue,.timer-wheel,.timer-colon,#timerReadout{font-family:var(--number-font);font-weight:400}
-#editActions{justify-content:space-between}
+
 .timer-panel{position:relative;isolation:isolate;display:grid;place-items:center;min-height:240px;overflow:hidden;background:#1b342c;--water-level:100%}
 #timerSetup{text-align:center}
 .timer-wheels{display:flex;align-items:center;justify-content:center;gap:clamp(6px,3vw,16px)}
@@ -160,3 +159,19 @@ dialog,#presetList{overscroll-behavior:contain}
 .dice-choice.included{opacity:1}
 .dice-zero[aria-pressed="true"]{color:#f0d28d}
 .dice-stage:has(#diceFaces[data-size="small"]){padding-bottom:36px}
+
+.score-actions{min-height:44px}
+#editActions,#roundActions{display:flex;align-items:center;width:100%;justify-content:space-between;gap:8px}
+#roundActions button{font-size:inherit}
+#nextRound{margin-left:auto}
+.round-total{font:400 13.5cqi/1 var(--number-font);color:#294439;opacity:.86;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#roundDialog{width:min(620px,calc(100% - 20px));padding:10px 12px 14px;overflow:hidden}
+.round-dialog-header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.round-dialog-header h2{margin:0}
+#roundScroll{overflow:auto;max-height:64svh;touch-action:pan-x pan-y;overscroll-behavior:contain}
+#roundTable{min-width:100%;border-spacing:0;text-align:center;font-family:var(--number-font)}
+#roundTable th,#roundTable td{min-width:52px;padding:10px 8px;border-bottom:1px solid #49665b;background:#224036}
+#roundTable th:first-child{position:sticky;left:0;z-index:1;min-width:98px;max-width:128px;text-align:left;font-family:"Kiwi Maru",serif;overflow-wrap:anywhere;background:#304e42}
+#roundTable th:last-child,#roundTable td:last-child{position:sticky;right:0;z-index:1;background:#375d4d;color:#fff0ae}
+#roundTable thead th{position:sticky;top:0;z-index:2;background:#29493d}
+#roundTable thead th:first-child,#roundTable thead th:last-child{z-index:3}
