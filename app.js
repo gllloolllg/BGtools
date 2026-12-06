@@ -778,10 +778,35 @@ const pipPositions = [
   [], [5], [1, 9], [1, 5, 9], [1, 3, 7, 9], [1, 3, 5, 7, 9], [1, 3, 4, 6, 7, 9]
 ];
 
+function makeCoin(value) {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', '0 0 100 100');
+  svg.setAttribute('aria-hidden', 'true');
+  const rim = document.createElementNS(ns, 'circle');
+  rim.setAttribute('cx', '50');
+  rim.setAttribute('cy', '50');
+  rim.setAttribute('r', '49');
+  rim.setAttribute('fill', '#987144');
+  const face = rim.cloneNode();
+  face.setAttribute('r', '43');
+  face.setAttribute('fill', '#e0bd72');
+  const digit = document.createElementNS(ns, 'path');
+  digit.setAttribute('fill', '#243027');
+  digit.setAttribute('fill-rule', 'evenodd');
+  digit.setAttribute('d', value === 0
+    ? 'M50 33C60 33 66 40 66 50S60 67 50 67 34 60 34 50 40 33 50 33ZM50 42C46 42 45 45 45 50S46 58 50 58 55 55 55 50 54 42 50 42Z'
+    : 'M36 40 47 33H57V57H64V67H37V57H45V45L39 48Z');
+  svg.append(rim, face, digit);
+  return svg;
+}
+
 function makeDie(sides, value) {
   const die = make('span', 'die die-' + sides);
   die.dataset.value = value;
-  if (sides === 6) {
+  if (sides === 2) {
+    die.append(makeCoin(value));
+  } else if (sides === 6) {
     for (const position of pipPositions[value]) {
       const pip = make('i', 'die-pip');
       pip.style.gridRow = Math.ceil(position / 3);
@@ -793,6 +818,8 @@ function makeDie(sides, value) {
   }
   return die;
 }
+
+const previewDie = sides => makeDie(sides, sides === 2 ? 1 : sides);
 
 function configuredDice() {
   return diceSides.flatMap((sides, index) => Array(diceCounts[index]).fill(sides));
@@ -817,7 +844,7 @@ function renderDiceOptions() {
       button.dataset.count = count;
       button.setAttribute('aria-label', name + ' ' + count + '個');
       if (count) {
-        button.append(makeDie(sides, sides));
+        button.append(previewDie(sides));
         button.classList.toggle('included', count <= diceCounts[index]);
       }
       button.setAttribute('aria-pressed', String(count === diceCounts[index]));
@@ -830,7 +857,7 @@ function renderDiceOptions() {
           option.setAttribute('aria-pressed', String(value === count));
         }
         diceTotal.hidden = true;
-        showDice(configuredDice().map(faces => makeDie(faces, faces)));
+        showDice(configuredDice().map(previewDie));
       };
       row.append(button);
     }
@@ -852,28 +879,38 @@ rollButton.onclick = async () => {
   rollingDice = true;
   rollButton.setAttribute('aria-busy', 'true');
   diceTotal.hidden = true;
-  const dice = sides.map(faces => makeDie(faces, 1 + Math.floor(Math.random() * faces)));
-  showDice(dice);
-  if (!reducedMotion.matches) {
-    const distance = Math.hypot(innerWidth, innerHeight) + 100;
-    await Promise.all(dice.map((die, index) => {
-      const angle = Math.random() * Math.PI * 2;
-      const x = Math.cos(angle) * distance;
-      const y = Math.sin(angle) * distance;
-      const turn = index % 2 === 0 ? 1 : -1;
-      return die.animate([
-        { transform: `translate(${x}px,${y}px) rotate(${turn * 620}deg) scale(.65)` },
-        { transform: `translate(${x * .10}px,${y * .10}px) rotate(${turn * 65}deg)`, offset: .72 },
-        { transform: 'none' }
-      ], { duration: 750, easing: 'cubic-bezier(.14,.56,.27,1)', fill: 'backwards' }).finished;
-    }));
+  const dice = sides.map(faces => makeDie(faces, Math.floor(Math.random() * faces) + (faces === 2 ? 0 : 1)));
+  for (let index = dice.length - 1; index > 0; index--) {
+    const other = Math.floor(Math.random() * (index + 1));
+    [dice[index], dice[other]] = [dice[other], dice[index]];
   }
+  showDice(dice);
+  const distance = Math.hypot(innerWidth, innerHeight) + 100;
+  const jitter = diceFaces.firstElementChild.offsetWidth * (dice.length === 1 ? .52 : .13);
+  await Promise.all(dice.map((die, index) => {
+    const x = (Math.random() * 2 - 1) * jitter;
+    const y = (Math.random() * 2 - 1) * jitter;
+    const rotation = (Math.random() * 2 - 1) * 33;
+    const end = `translate(${x}px,${y}px) rotate(${rotation}deg)`;
+    die.style.transform = end;
+    if (reducedMotion.matches) return;
+
+    const angle = Math.random() * Math.PI * 2;
+    const entryX = Math.cos(angle) * distance;
+    const entryY = Math.sin(angle) * distance;
+    const turn = index % 2 === 0 ? 1 : -1;
+    return die.animate([
+      { transform: `translate(${entryX}px,${entryY}px) rotate(${turn * 670}deg) scale(.65)` },
+      { transform: `translate(${x + entryX * .10}px,${y + entryY * .10}px) rotate(${rotation + turn * 65}deg)`, offset: .72 },
+      { transform: end }
+    ], { duration: 620 + Math.random() * 310, easing: 'cubic-bezier(.14,.56,.27,1)', fill: 'backwards' }).finished;
+  }));
   diceTotal.value = String(dice.reduce((sum, die) => sum + Number(die.dataset.value), 0));
   diceTotal.hidden = false;
   rollButton.removeAttribute('aria-busy');
   rollingDice = false;
 };
-showDice(configuredDice().map(faces => makeDie(faces, faces)));
+showDice(configuredDice().map(previewDie));
 
 render();
 if ('serviceWorker' in navigator) {
