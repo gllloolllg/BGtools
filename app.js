@@ -873,7 +873,7 @@ $('diceSettingsButton').onclick = () => {
 $('closeDiceSettings').onclick = () => diceDialog.close();
 closeOnOutsideTap(diceDialog);
 
-rollButton.onclick = async () => {
+async function rollDice() {
   const sides = configuredDice();
   if (rollingDice || !sides.length) return;
   rollingDice = true;
@@ -909,7 +909,12 @@ rollButton.onclick = async () => {
   diceTotal.hidden = false;
   rollButton.removeAttribute('aria-busy');
   rollingDice = false;
-};
+}
+
+rollButton.onclick = rollDice;
+$('dicePanel').addEventListener('click', event => {
+  if (!event.target.closest('button')) rollDice();
+});
 showDice(configuredDice().map(previewDie));
 
 render();
