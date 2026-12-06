@@ -9,6 +9,8 @@ let presets = [];
 let editing = false;
 const scoreModes = [0, 1, 10, 100];
 let tapPoints = 0;
+const diceSides = [2, 4, 6, 8, 10, 12];
+let diceCounts = [0, 0, 1, 0, 0, 0];
 let selected = -1;
 let gesture = null;
 let draw = null;
@@ -21,11 +23,15 @@ try {
   if (data?.players?.length === 6) ({ players, lastChange } = data);
   if (Array.isArray(data?.presets)) presets = data.presets;
   if (scoreModes.includes(data?.tapPoints)) tapPoints = data.tapPoints;
+  if (Array.isArray(data?.diceCounts) && data.diceCounts.length === diceSides.length &&
+      data.diceCounts.every(count => Number.isInteger(count) && count >= 0 && count <= 6)) {
+    diceCounts = data.diceCounts;
+  }
 } catch {}
 
 function save() {
   try {
-    localStorage.setItem(key, JSON.stringify({ players, lastChange, presets, tapPoints }));
+    localStorage.setItem(key, JSON.stringify({ players, lastChange, presets, tapPoints, diceCounts }));
   } catch {}
 }
 
@@ -621,6 +627,26 @@ document.querySelector('main').addEventListener('touchmove', event => {
   if (event.cancelable) event.preventDefault();
 }, { passive: false });
 
+let spinAngle = 0;
+let spinning = false;
+$('spin').onclick = async () => {
+  if (spinning) return;
+  spinning = true;
+  $('spin').setAttribute('aria-disabled', 'true');
+  const target = Math.random() * 360;
+  const travel = (target - spinAngle + 360) % 360;
+  const arrow = $('rouletteArrow');
+  const from = `rotate(${spinAngle}deg)`;
+  const to = reducedMotion.matches ? from : `rotate(${spinAngle + 4 * 360 + travel}deg)`;
+  await arrow.animate([
+    { transform: from }, { transform: to }
+  ], { duration: 2000, easing: 'cubic-bezier(.12, .7, .2, 1)' }).finished;
+  spinAngle = target;
+  arrow.style.transform = `rotate(${spinAngle}deg)`;
+  spinning = false;
+  $('spin').setAttribute('aria-disabled', 'false');
+};
+
 const timerWheels = [
   { element: $('timerMinutes'), value: 1, max: 99 },
   { element: $('timerSeconds'), value: 0, max: 59 }
@@ -743,6 +769,112 @@ timerReset.onclick = () => {
   timerStart.focus({ preventScroll: true });
 };
 
+const diceDialog = $('diceSettings');
+const diceFaces = $('diceFaces');
+const diceTotal = $('diceTotal');
+const rollButton = $('rollDice');
+let rollingDice = false;
+const pipPositions = [
+  [], [5], [1, 9], [1, 5, 9], [1, 3, 7, 9], [1, 3, 5, 7, 9], [1, 3, 4, 6, 7, 9]
+];
+
+function makeDie(sides, value) {
+  const die = make('span', 'die die-' + sides);
+  die.dataset.value = value;
+  if (sides === 6) {
+    for (const position of pipPositions[value]) {
+      const pip = make('i', 'die-pip');
+      pip.style.gridRow = Math.ceil(position / 3);
+      pip.style.gridColumn = ((position - 1) % 3) + 1;
+      die.append(pip);
+    }
+  } else {
+    die.textContent = value;
+  }
+  return die;
+}
+
+function configuredDice() {
+  return diceSides.flatMap((sides, index) => Array(diceCounts[index]).fill(sides));
+}
+
+function showDice(dice) {
+  diceFaces.dataset.size = dice.length > 18 ? 'small' : dice.length > 6 ? 'medium' : 'large';
+  diceFaces.style.setProperty('--dice-columns', Math.min(dice.length || 1, dice.length > 18 ? 6 : dice.length > 3 ? 4 : 3));
+  diceFaces.replaceChildren(...dice);
+  rollButton.disabled = !dice.length;
+}
+
+function renderDiceOptions() {
+  $('diceOptions').replaceChildren(...diceSides.map((sides, index) => {
+    const name = sides === 2 ? 'コイン' : 'D' + sides;
+    const row = make('div', 'dice-option-row');
+    row.setAttribute('role', 'group');
+    row.setAttribute('aria-label', name);
+    for (let count = 0; count <= 6; count++) {
+      const button = make('button', count === 0 ? 'dice-zero' : 'dice-choice', count === 0 ? name : undefined);
+      button.type = 'button';
+      button.dataset.count = count;
+      button.setAttribute('aria-label', name + ' ' + count + '個');
+      if (count) {
+        button.append(makeDie(sides, sides));
+        button.classList.toggle('included', count <= diceCounts[index]);
+      }
+      button.setAttribute('aria-pressed', String(count === diceCounts[index]));
+      button.onclick = () => {
+        diceCounts[index] = count;
+        save();
+        for (const option of row.children) {
+          const value = Number(option.dataset.count);
+          option.classList.toggle('included', value > 0 && value <= count);
+          option.setAttribute('aria-pressed', String(value === count));
+        }
+        diceTotal.hidden = true;
+        showDice(configuredDice().map(faces => makeDie(faces, faces)));
+      };
+      row.append(button);
+    }
+    return row;
+  }));
+}
+
+$('diceSettingsButton').onclick = () => {
+  if (rollingDice) return;
+  renderDiceOptions();
+  diceDialog.showModal();
+};
+$('closeDiceSettings').onclick = () => diceDialog.close();
+closeOnOutsideTap(diceDialog);
+
+rollButton.onclick = async () => {
+  const sides = configuredDice();
+  if (rollingDice || !sides.length) return;
+  rollingDice = true;
+  rollButton.setAttribute('aria-busy', 'true');
+  diceTotal.hidden = true;
+  const dice = sides.map(faces => makeDie(faces, 1 + Math.floor(Math.random() * faces)));
+  showDice(dice);
+  if (!reducedMotion.matches) {
+    const distance = Math.hypot(innerWidth, innerHeight) + 100;
+    await Promise.all(dice.map((die, index) => {
+      const angle = Math.random() * Math.PI * 2;
+      const x = Math.cos(angle) * distance;
+      const y = Math.sin(angle) * distance;
+      const turn = index % 2 === 0 ? 1 : -1;
+      return die.animate([
+        { transform: `translate(${x}px,${y}px) rotate(${turn * 620}deg) scale(.65)` },
+        { transform: `translate(${x * .10}px,${y * .10}px) rotate(${turn * 65}deg)`, offset: .72 },
+        { transform: 'none' }
+      ], { duration: 750, easing: 'cubic-bezier(.14,.56,.27,1)', fill: 'backwards' }).finished;
+    }));
+  }
+  diceTotal.value = String(dice.reduce((sum, die) => sum + Number(die.dataset.value), 0));
+  diceTotal.hidden = false;
+  rollButton.removeAttribute('aria-busy');
+  rollingDice = false;
+};
+showDice(configuredDice().map(faces => makeDie(faces, faces)));
+
 render();
 if ('serviceWorker' in navigator) {
   const workers = navigator.serviceWorker;
@@ -752,7 +884,7 @@ if ('serviceWorker' in navigator) {
 
   function refreshIfIdle() {
     if (!updateReady || document.hidden || editing || gesture || dragging || draw ||
-        timerState !== 'setup' || document.querySelector('dialog[open]')) return;
+        timerState !== 'setup' || spinning || rollingDice || document.querySelector('dialog[open]')) return;
     updateReady = false;
     location.reload();
   }

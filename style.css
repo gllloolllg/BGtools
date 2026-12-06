@@ -128,3 +128,34 @@ dialog,#presetList{overscroll-behavior:contain}
 #timerPanel[data-state="done"]{background:#8b2434;animation:timer-expired .8s steps(1,end) 3}
 @keyframes timer-expired{50%{background:#3d1721}}
 @media(prefers-reduced-motion:reduce){#timerPanel[data-state="done"]{animation:none}}
+
+.roulette-panel{display:grid;place-items:center;min-height:240px}
+#spin{display:grid;place-items:center;width:min(68vw,290px,calc(100svh - 72px));aspect-ratio:1;padding:0;border:2px solid #96b5a681;border-radius:50%;background:#224036;color:#f0d28d;touch-action:manipulation}
+#rouletteArrow{width:83%;fill:currentColor;transform-origin:center}
+.dice-header{justify-content:flex-end}
+.dice-stage{position:relative;flex:1;display:grid;place-items:center;overflow:hidden;min-height:225px}
+#rollDice{border:0;padding:0;background:transparent;color:inherit;touch-action:manipulation}
+#rollDice[aria-busy="true"]{cursor:default}
+#diceFaces{display:grid;grid-template-columns:repeat(var(--dice-columns),minmax(0,1fr));justify-items:center;gap:6px;--die-size:min(22vw,102px,19svh)}
+#diceFaces[data-size="medium"]{--die-size:min(18vw,68px,15svh)}
+#diceFaces[data-size="small"]{--die-size:min(13vw,48px,8svh)}
+#diceFaces:empty{display:none}
+#rollDice:disabled{visibility:hidden}
+.die{width:var(--die-size);aspect-ratio:1;display:grid;place-items:center;position:relative;color:#212c23;background:#e0bd72;font:400 calc(var(--die-size) * .43)/1 var(--number-font);filter:drop-shadow(0 3px 1px #10292188)}
+.die-2{border-radius:50%;background:#e0bd72;box-shadow:inset 0 0 0 calc(var(--die-size) * .055) #987044}
+.die-4{clip-path:polygon(50% 2%,99% 92%,1% 92%);background:#b29bd5;padding-top:calc(var(--die-size) * .18)}
+.die-6{border-radius:18%;background:#eeede5;box-shadow:inset 0 -4px #c7c7b5;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:calc(var(--die-size) * .15)}
+.die-pip{width:68%;aspect-ratio:1;background:#294439;border-radius:50%}
+.die-8{clip-path:polygon(50% 0,94% 24%,94% 76%,50% 100%,6% 76%,6% 24%);background:#83b2d2}
+.die-10{clip-path:polygon(50% 0,92% 22%,99% 62%,50% 100%,1% 62%,8% 22%);background:#db8b87}
+.die-12{clip-path:polygon(50% 0,79% 11%,97% 38%,97% 66%,79% 92%,50% 100%,21% 92%,3% 66%,3% 38%,21% 11%);background:#91bb88}
+#diceTotal{position:absolute;bottom:0;left:50%;transform:translateX(-50%);background:#172a24;color:#fff0ae;padding:2px 10px 0;font:400 clamp(34px,9vmin,58px)/1 var(--number-font);pointer-events:none}
+#diceSettings{width:min(410px,calc(100% - 20px));padding:8px 10px 14px;overscroll-behavior:contain}
+#closeDiceSettings{margin-left:auto}
+.dice-option-row{display:grid;grid-template-columns:minmax(35px,1fr) repeat(6,minmax(0,1fr));align-items:center;gap:2px}
+.dice-option-row button{border:0;background:transparent;padding:0;min-width:0;min-height:36px}
+.dice-zero{font:400 clamp(10px,2.9vw,13px)/1 "Kiwi Maru",serif}
+.dice-choice{display:grid;place-items:center;--die-size:clamp(18px,7vw,28px);opacity:.4}
+.dice-choice.included{opacity:1}
+.dice-zero[aria-pressed="true"]{color:#f0d28d}
+.dice-stage:has(#diceFaces[data-size="small"]){padding-bottom:36px}

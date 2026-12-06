@@ -3,7 +3,7 @@
   "name": "卓上スコア",
   "short_name": "卓上スコア",
   "lang": "ja",
-  "description": "得点管理・プレイヤー抽選・カウントダウンを備えたボードゲーム用ツール",
+  "description": "得点管理・抽選・カウントダウン・サイコロを備えたボードゲーム用ツール",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
