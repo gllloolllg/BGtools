@@ -390,6 +390,8 @@ function render(focusIndex) {
   $('editActions').hidden = !editing;
   $('roundActions').hidden = editing;
   $('roundHistory').hidden = !rounds.length;
+  $('roundLabel').hidden = !rounds.length;
+  $('roundNumber').textContent = rounds.length + 1;
   $('nextRound').disabled = !players.some(Boolean);
   $('deletePlayers').disabled = !players.some(Boolean);
   $('drawPlayer').hidden = editing || !players.some(Boolean);

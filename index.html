@@ -8,9 +8,9 @@
 <link rel="apple-touch-icon" sizes="180x180" href="./icons/board-180.png">
 <link rel="icon" type="image/png" sizes="32x32" href="./icons/board-32.png">
 <link rel="icon" type="image/svg+xml" sizes="any" href="./icons/board.svg">
-<link rel="stylesheet" href="./style.css?v=25">
+<link rel="stylesheet" href="./style.css?v=26">
 <title>卓上スコア</title>
-<script src="./app.js?v=25" defer></script>
+<script src="./app.js?v=26" defer></script>
 </head>
 <body>
 <main>
@@ -32,6 +32,7 @@
 </button>
 </header>
 <section class="center" aria-label="得点操作">
+<p id="roundLabel" hidden>Round<span id="roundNumber"></span></p>
 <div class="board">
 <div class="dial" id="dial"><button id="drawPlayer" type="button" aria-label="プレイヤーを抽選" title="プレイヤーを抽選"></button><div id="deltaDisplay" hidden><span id="deltaName"></span><output id="delta"></output></div></div>
 <div id="seats"></div>

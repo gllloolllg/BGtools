@@ -11,7 +11,10 @@ header,footer{display:flex;align-items:center;gap:9px}
 header{position:relative;justify-content:space-between;margin-bottom:12px}
 button,input{font:inherit}
 button{border:1px solid var(--line);border-radius:9px;color:inherit;background:#233d33;padding:7px 10px;min-height:40px;cursor:pointer}
-button:focus-visible,input:focus-visible{outline:3px solid #f0d28d;outline-offset:2px}
+button:focus{outline:none}
+button:focus-visible{filter:brightness(1.18)}
+button.icon-button:focus-visible{background-color:#ffffff18}
+input:focus-visible{outline:3px solid #f0d28d;outline-offset:2px}
 button:disabled{opacity:.45;cursor:default}
 .icon-button{display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;background:transparent}
 .icon-button svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
@@ -70,7 +73,6 @@ dialog legend{margin-bottom:7px}
 .preset-row:nth-child(even){background:#2d4e42}
 .preset-row button{background:transparent;min-height:48px}
 .preset-row button:hover{background:#ffffff16}
-.preset-row button:focus-visible,#newPreset:focus-visible{outline-offset:-3px}
 .preset-item{text-align:left;overflow-wrap:anywhere;padding-inline:13px}
 .preset-remove{padding:0;font-size:22px}
 #presetForm button{background:#375d4d;font-weight:750}
@@ -123,7 +125,6 @@ dialog,#presetList{overscroll-behavior:contain}
 .player{position:relative}
 .drag-delta{display:none;position:absolute;top:5%;left:6%;transform:translate(-56%,-84%);pointer-events:none;color:#fff0ae;text-shadow:0 1px 3px #102921;font:400 clamp(14px,5vw,22px)/1 var(--number-font)}
 .player.active .drag-delta{display:block}
-#timerTime:focus-visible{outline-offset:-4px}
 #timerPanel[data-state="done"]{background:#8b2434;animation:timer-expired .8s steps(1,end) 3}
 @keyframes timer-expired{50%{background:#3d1721}}
 @media(prefers-reduced-motion:reduce){#timerPanel[data-state="done"]{animation:none}}
@@ -175,3 +176,6 @@ dialog,#presetList{overscroll-behavior:contain}
 #roundTable th:last-child,#roundTable td:last-child{position:sticky;right:0;z-index:1;background:#375d4d;color:#fff0ae}
 #roundTable thead th{position:sticky;top:0;z-index:2;background:#29493d}
 #roundTable thead th:first-child,#roundTable thead th:last-child{z-index:3}
+
+#roundLabel{margin:0;color:#abc1b5;font-size:clamp(12px,3.3vw,15px);line-height:1.2}
+#roundNumber{font-family:var(--number-font);margin-left:.08em}
