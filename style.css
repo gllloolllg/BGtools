@@ -60,6 +60,7 @@ input[type="text"]{padding:8px;border:1px solid var(--line);border-radius:7px;ba
 dialog fieldset{margin:0;padding:0;border:0;min-width:0}
 dialog legend{margin-bottom:7px}
 #palette{display:flex;flex-wrap:wrap;gap:10px}
+#settings #name{display:block;width:100%;min-width:0;margin-top:14px}
 .swatch-radio{appearance:none;display:block;margin:0;width:34px;height:34px;border:2px solid transparent;border-radius:50%;background:var(--swatch);cursor:pointer}
 .swatch-radio:checked{border-color:#172a24;box-shadow:0 0 0 2px #f8f3e5}
 

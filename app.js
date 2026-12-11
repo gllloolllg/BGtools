@@ -298,7 +298,7 @@ function settings(index) {
     !players.some(player => player?.color === color)
   );
   const color = player?.color ?? unused[Math.floor(Math.random() * unused.length)];
-  $('settingsTitle').textContent = player ? 'プレイヤー設定' : 'プレイヤーを追加';
+  $('settings').setAttribute('aria-label', player ? 'プレイヤー設定' : 'プレイヤーを追加');
   $('name').value = player?.name ?? '';
   $('palette').querySelector(`input[value="${color}"]`).checked = true;
   $('settings').showModal();

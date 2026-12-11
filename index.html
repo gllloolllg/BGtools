@@ -8,9 +8,9 @@
 <link rel="apple-touch-icon" sizes="180x180" href="./icons/board-180.png">
 <link rel="icon" type="image/png" sizes="32x32" href="./icons/board-32.png">
 <link rel="icon" type="image/svg+xml" sizes="any" href="./icons/board.svg">
-<link rel="stylesheet" href="./style.css?v=28">
+<link rel="stylesheet" href="./style.css?v=29">
 <title>卓上スコア</title>
-<script src="./app.js?v=28" defer></script>
+<script src="./app.js?v=29" defer></script>
 </head>
 <body>
 <main>
@@ -127,10 +127,9 @@
 </button>
 </nav>
 </main>
-<dialog id="settings" aria-labelledby="settingsTitle">
-<h2 id="settingsTitle">プレイヤー設定</h2>
-<label class="name-field">名前<input type="text" id="name" maxlength="24"></label>
-<fieldset><legend>色</legend><div id="palette"></div></fieldset>
+<dialog id="settings" aria-label="プレイヤー設定">
+<div id="palette" role="group" aria-label="色"></div>
+<input id="name" type="text" maxlength="24" aria-label="名前">
 </dialog>
 <dialog id="presetDialog" closedby="any" class="preset-dialog" aria-label="プリセット">
 <button id="newPreset" type="button">
