@@ -8,9 +8,9 @@
 <link rel="apple-touch-icon" sizes="180x180" href="./icons/board-180.png">
 <link rel="icon" type="image/png" sizes="32x32" href="./icons/board-32.png">
 <link rel="icon" type="image/svg+xml" sizes="any" href="./icons/board.svg">
-<link rel="stylesheet" href="./style.css?v=31">
+<link rel="stylesheet" href="./style.css?v=32">
 <title>卓上スコア</title>
-<script src="./app.js?v=31" defer></script>
+<script src="./app.js?v=32" defer></script>
 </head>
 <body>
 <svg class="icon-definitions" width="0" height="0" aria-hidden="true">
@@ -182,6 +182,13 @@
 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
 </button>
 <div id="diceOptions"></div>
+</dialog>
+<dialog id="confirmDialog" aria-labelledby="confirmMessage" closedby="any">
+<form method="dialog">
+<p id="confirmMessage"></p>
+<button id="confirmAccept" type="submit" value="accept"></button>
+<button type="submit" value="cancel" autofocus>キャンセル</button>
+</form>
 </dialog>
 </body>
 </html>

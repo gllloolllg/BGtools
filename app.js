@@ -312,8 +312,8 @@ function settings(index) {
   $('name').focus();
 }
 
-function removePlayer(index) {
-  if (!window.confirm('このプレイヤーを削除する？')) return;
+async function removePlayer(index) {
+  if (!await confirmAction('このプレイヤーを削除する？', '削除', true)) return;
   players[index] = null;
   if (lastChange?.type === 'score' && lastChange.index === index) lastChange = null;
   if (lastChange?.type === 'reset') lastChange.scores[index] = 0;
@@ -466,8 +466,9 @@ $('undo').onclick = () => {
   save();
   render();
 };
-$('reset').onclick = () => {
-  if (window.confirm(rounds.length ? '全ラウンドの得点をリセットする？' : '全員の得点を0にする？')) {
+$('reset').onclick = async () => {
+  const message = rounds.length ? '全ラウンドの得点をリセットする？' : '全員の得点を0にする？';
+  if (await confirmAction(message, 'リセット', true)) {
     lastChange = { type: 'reset', scores: players.map(player => player?.score ?? 0), rounds };
     rounds = [];
     players.forEach(player => { if (player) player.score = 0; });
@@ -475,8 +476,8 @@ $('reset').onclick = () => {
     render();
   }
 };
-$('deletePlayers').onclick = () => {
-  if (!window.confirm('全プレイヤーを削除する？')) return;
+$('deletePlayers').onclick = async () => {
+  if (!await confirmAction('全プレイヤーを削除する？', '削除', true)) return;
   lastChange = { type: 'deletePlayers', players, rounds };
   rounds = [];
   players = players.map(() => null);
@@ -498,6 +499,21 @@ function closeOnOutsideTap(dialog) {
   dialog.addEventListener('click', event => {
     if (pressedOutside && isOutside(event)) dialog.close();
     pressedOutside = false;
+  });
+}
+
+const confirmDialog = $('confirmDialog');
+closeOnOutsideTap(confirmDialog);
+
+function confirmAction(message, acceptLabel, destructive = false) {
+  $('confirmMessage').textContent = message;
+  const accept = $('confirmAccept');
+  accept.textContent = acceptLabel;
+  accept.classList.toggle('destructive', destructive);
+  confirmDialog.returnValue = '';
+  return new Promise(resolve => {
+    confirmDialog.addEventListener('close', () => resolve(confirmDialog.returnValue === 'accept'), { once: true });
+    confirmDialog.showModal();
   });
 }
 
@@ -564,7 +580,8 @@ function renderPresets() {
     const row = make('div', 'preset-row');
     const button = make('button', 'preset-item', preset.name);
     button.type = 'button';
-    button.onclick = () => {
+    button.onclick = async () => {
+      if (!await confirmAction('プレイヤーと得点がリセットされます', '読み込む')) return;
       lastChange = { type: 'preset', players, rounds };
       rounds = [];
       players = preset.seats.map(seat => seat ? { ...seat, score: 0 } : null);
@@ -575,8 +592,8 @@ function renderPresets() {
     const remove = make('button', 'preset-remove', '−');
     remove.type = 'button';
     remove.setAttribute('aria-label', preset.name + ' を削除');
-    remove.onclick = () => {
-      if (!window.confirm(`「${preset.name}」を削除する？`)) return;
+    remove.onclick = async () => {
+      if (!await confirmAction(`「${preset.name}」を削除する？`, '削除', true)) return;
       presets.splice(index, 1);
       save();
       renderPresets();
