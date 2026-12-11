@@ -8,8 +8,10 @@ let lastChange = null;
 let rounds = [];
 let presets = [];
 let editing = false;
-const scoreModes = [0, 1, 10, 100];
-let tapPoints = 0;
+const scoreSteps = [1, 10, 100];
+const methods = { rotate: 'クルクル', tap: 'タップ' };
+let scoreMethod = 'rotate';
+let scoreStep = 1;
 let countdownEnabled = false;
 const diceSides = [2, 4, 6, 8, 10, 12];
 let diceCounts = [0, 0, 1, 0, 0, 0];
@@ -25,7 +27,12 @@ try {
   if (data?.players?.length === 6) ({ players, lastChange } = data);
   if (Array.isArray(data?.rounds)) rounds = data.rounds;
   if (Array.isArray(data?.presets)) presets = data.presets;
-  if (scoreModes.includes(data?.tapPoints)) tapPoints = data.tapPoints;
+  if (scoreSteps.includes(data?.tapPoints)) {
+    scoreMethod = 'tap';
+    scoreStep = data.tapPoints;
+  }
+  if (data?.scoreMethod === 'rotate' || data?.scoreMethod === 'tap') scoreMethod = data.scoreMethod;
+  if (scoreSteps.includes(data?.scoreStep)) scoreStep = data.scoreStep;
   countdownEnabled = data?.countdownEnabled === true;
   if (Array.isArray(data?.diceCounts) && data.diceCounts.length === diceSides.length &&
       data.diceCounts.every(count => Number.isInteger(count) && count >= 0 && count <= 6)) {
@@ -35,7 +42,7 @@ try {
 
 function save() {
   try {
-    localStorage.setItem(key, JSON.stringify({ players, lastChange, rounds, presets, tapPoints, diceCounts, countdownEnabled }));
+    localStorage.setItem(key, JSON.stringify({ players, lastChange, rounds, presets, scoreMethod, scoreStep, diceCounts, countdownEnabled }));
   } catch {}
 }
 
@@ -190,8 +197,8 @@ function move(event) {
       const change = angle - gesture.angle;
       gesture.rotation += Math.atan2(Math.sin(change), Math.cos(change));
       const points = gesture.rotation * 10 / (Math.PI * 2);
-      const amount = Math.sign(points) * Math.round(Math.abs(points));
-      clicks += Math.abs(amount - gesture.amount);
+      const amount = Math.sign(points) * Math.round(Math.abs(points)) * scoreStep;
+      clicks += Math.abs(amount - gesture.amount) / scoreStep;
       gesture.amount = amount;
     }
     gesture.angle = angle;
@@ -347,11 +354,11 @@ function render(focusIndex) {
       slot.append(card, remove);
       dragSeat(card, index);
     } else {
-      if (tapPoints) {
+      if (scoreMethod === 'tap') {
         card.classList.add('tap-scoring');
         card.onclick = () => {
           stopDraw();
-          changeScore(index, tapPoints, score, true);
+          changeScore(index, scoreStep, score, true);
         };
       } else {
         const badge = make('span', 'drag-delta');
@@ -367,7 +374,7 @@ function render(focusIndex) {
         const amount = { '+': 1, '-': -1, ArrowUp: 1, ArrowDown: -1 }[event.key];
         if (amount && !gesture) {
           event.preventDefault();
-          changeScore(index, amount, card.querySelector('.score'));
+          changeScore(index, amount * scoreStep, score);
         }
       });
       slot.append(card);
@@ -384,6 +391,7 @@ function render(focusIndex) {
   $('edit').setAttribute('aria-label', editLabel);
   $('edit').setAttribute('aria-pressed', String(editing));
   $('edit').title = editLabel;
+  $('scorePanel').classList.toggle('is-editing', editing);
   $('undo').disabled = !lastChange;
   $('undo').hidden = editing;
   $('presets').hidden = !editing;
@@ -402,22 +410,33 @@ function render(focusIndex) {
   }
 }
 
+const modeDialog = $('scoreModeDialog');
+const modeForm = $('scoreModeForm');
+closeOnOutsideTap(modeDialog);
+
 function renderScoreMode() {
   const button = $('scoreMode');
-  const value = $('scoreModeValue');
-  const label = tapPoints ? '+' + tapPoints : 'グルグル';
-  button.querySelector('svg').toggleAttribute('hidden', tapPoints !== 0);
-  value.hidden = tapPoints === 0;
-  value.textContent = label;
-  button.setAttribute('aria-label', '得点モードを切り替え（現在 ' + label + '）');
+  const label = methods[scoreMethod] + ' +' + scoreStep;
+  button.querySelector('use').setAttribute('href', '#mode-' + scoreMethod);
+  $('scoreModeValue').textContent = '+' + scoreStep;
+  button.setAttribute('aria-label', '加点モードを設定（現在 ' + label + '）');
   button.title = label;
 }
 
 $('scoreMode').onclick = () => {
   if (!editing || dragging) return;
-  tapPoints = scoreModes[(scoreModes.indexOf(tapPoints) + 1) % scoreModes.length];
+  modeForm.elements.method.value = scoreMethod;
+  modeForm.elements.step.value = String(scoreStep);
+  modeDialog.showModal();
+};
+
+modeForm.onsubmit = event => {
+  event.preventDefault();
+  scoreMethod = modeForm.elements.method.value;
+  scoreStep = Number(modeForm.elements.step.value);
   save();
   renderScoreMode();
+  modeDialog.close();
 };
 
 $('edit').onclick = () => {

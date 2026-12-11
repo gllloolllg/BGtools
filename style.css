@@ -183,3 +183,23 @@ dialog,#presetList{overscroll-behavior:contain}
 
 #roundLabel{margin:0;color:#abc1b5;font-size:clamp(12px,3.3vw,15px);line-height:1.2}
 #roundNumber{font-family:var(--number-font);margin-left:.08em}
+
+.icon-definitions{position:absolute;pointer-events:none}
+#scoreMode{display:flex;align-items:center;gap:4px}
+#scoreMode svg,.score-mode-options svg{fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.8}
+#scoreMode svg{width:26px;height:26px}
+.is-editing .slot:not(.seat-drag) .player{animation:seat-jiggle .32s ease-in-out infinite alternate}
+.is-editing .slot:nth-child(even) .player{animation-delay:-.2s}
+@keyframes seat-jiggle{from{rotate:-2.2deg;translate:-.5px 0}to{rotate:2.2deg;translate:.5px 0}}
+@media(prefers-reduced-motion:reduce){.is-editing .slot:not(.seat-drag) .player{animation:none}}
+#scoreModeForm{display:grid;gap:12px}
+.score-mode-options,.score-step-options{display:grid;gap:8px}
+.score-mode-options{grid-template-columns:repeat(2,minmax(0,1fr))}
+.score-step-options{grid-template-columns:repeat(3,minmax(0,1fr))}
+#scoreModeForm label{position:relative;display:grid;place-items:center;min-height:44px;background:#29493d;color:#dce8de;cursor:pointer}
+#scoreModeForm label:has(:checked){background:#537462;color:#fff0ae}
+#scoreModeForm label:has(:focus-visible){background:#607f6d;color:#fff0ae}
+#scoreModeForm input{position:absolute;opacity:0}
+.score-mode-options svg{width:48px;height:48px;margin:8px}
+.score-step-options span{font:400 22px/1 var(--number-font)}
+#scoreModeForm button{justify-self:center;min-width:100px}
