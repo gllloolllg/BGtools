@@ -188,9 +188,18 @@ dialog,#presetList{overscroll-behavior:contain}
 #scoreMode{display:flex;align-items:center;gap:4px}
 #scoreMode svg,.score-mode-options svg{fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.8}
 #scoreMode svg{width:26px;height:26px}
-.is-editing .slot:not(.seat-drag) .player{animation:seat-jiggle .32s ease-in-out infinite alternate}
-.is-editing .slot:nth-child(even) .player{animation-delay:-.2s}
-@keyframes seat-jiggle{from{rotate:-2.2deg;translate:-.5px 0}to{rotate:2.2deg;translate:.5px 0}}
+.is-editing .slot:not(.seat-drag) .player{animation:seat-jiggle .36s linear infinite}
+.is-editing .slot:nth-child(even) .player{animation-delay:-.18s}
+@keyframes seat-jiggle{
+  0%,100%{rotate:-2.2deg;translate:-1px 0}
+  12.5%{rotate:-1.5deg;translate:-.7px -.7px}
+  25%{rotate:0deg;translate:0 -1px}
+  37.5%{rotate:1.5deg;translate:.7px -.7px}
+  50%{rotate:2.2deg;translate:1px 0}
+  62.5%{rotate:1.5deg;translate:.7px .7px}
+  75%{rotate:0deg;translate:0 1px}
+  87.5%{rotate:-1.5deg;translate:-.7px .7px}
+}
 @media(prefers-reduced-motion:reduce){.is-editing .slot:not(.seat-drag) .player{animation:none}}
 #scoreModeForm{display:grid;gap:12px}
 .score-mode-options,.score-step-options{display:grid;gap:8px}
@@ -198,7 +207,7 @@ dialog,#presetList{overscroll-behavior:contain}
 .score-step-options{grid-template-columns:repeat(3,minmax(0,1fr))}
 #scoreModeForm label{position:relative;display:grid;place-items:center;min-height:44px;background:#29493d;color:#dce8de;cursor:pointer}
 #scoreModeForm label:has(:checked){background:#537462;color:#fff0ae}
-#scoreModeForm label:has(:focus-visible){background:#607f6d;color:#fff0ae}
+#scoreModeForm label:has(:focus-visible)::after{content:"";position:absolute;bottom:4px;width:14px;height:2px;border-radius:1px;background:currentColor;pointer-events:none}
 #scoreModeForm input{position:absolute;opacity:0}
 .score-mode-options svg{width:48px;height:48px;margin:8px}
 .score-step-options span{font:400 22px/1 var(--number-font)}
