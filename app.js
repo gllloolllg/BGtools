@@ -668,20 +668,9 @@ for (const type of ['gesturestart', 'gesturechange']) {
   document.addEventListener(type, event => event.preventDefault(), { passive: false });
 }
 
-const pointerDesigns = [...$('rouletteArrow').querySelectorAll('[data-pointer]')];
-let pointerDesignIndex = -1;
-
-function changePointerDesign() {
-  const choices = pointerDesigns.length - Number(pointerDesignIndex !== -1);
-  const next = Math.floor(Math.random() * choices);
-  pointerDesignIndex = pointerDesignIndex !== -1 && next >= pointerDesignIndex ? next + 1 : next;
-  pointerDesigns.forEach((design, index) => design.toggleAttribute('hidden', index !== pointerDesignIndex));
-}
-
 const toolTabs = [...document.querySelectorAll('.tool-tabs [role="tab"]')];
 
 function selectTool(activeTab) {
-  if (activeTab.id === 'rouletteTab' && $('roulettePanel').hidden) changePointerDesign();
   if (activeTab.id !== 'scoreTab') stopDraw();
   for (const tab of toolTabs) {
     const active = tab === activeTab;
