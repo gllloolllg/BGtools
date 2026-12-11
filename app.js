@@ -671,6 +671,11 @@ for (const type of ['gesturestart', 'gesturechange']) {
 const toolTabs = [...document.querySelectorAll('.tool-tabs [role="tab"]')];
 
 function selectTool(activeTab) {
+  if (activeTab.id === 'rouletteTab' && $('roulettePanel').hidden) {
+    const rare = Math.random() < .10;
+    $('spinnerDefault').toggleAttribute('hidden', rare);
+    $('spinnerRare').toggleAttribute('hidden', !rare);
+  }
   if (activeTab.id !== 'scoreTab') stopDraw();
   for (const tab of toolTabs) {
     const active = tab === activeTab;

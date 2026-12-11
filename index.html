@@ -8,9 +8,9 @@
 <link rel="apple-touch-icon" sizes="180x180" href="./icons/board-180.png">
 <link rel="icon" type="image/png" sizes="32x32" href="./icons/board-32.png">
 <link rel="icon" type="image/svg+xml" sizes="any" href="./icons/board.svg">
-<link rel="stylesheet" href="./style.css?v=33">
+<link rel="stylesheet" href="./style.css?v=34">
 <title>卓上スコア</title>
-<script src="./app.js?v=33" defer></script>
+<script src="./app.js?v=34" defer></script>
 </head>
 <body>
 <svg class="icon-definitions" width="0" height="0" aria-hidden="true">
@@ -86,8 +86,9 @@
 <div id="roulettePanel" class="tool-panel roulette-panel" role="tabpanel" aria-labelledby="rouletteTab" hidden>
 <button id="spin" type="button" aria-label="ルーレットを回す">
 <svg id="rouletteArrow" viewBox="0 0 100 100" aria-hidden="true">
-<path fill="none" stroke="currentColor" stroke-width="7" stroke-linejoin="round"
+<path id="spinnerDefault" fill="none" stroke="currentColor" stroke-width="7" stroke-linejoin="round"
   d="M43 14Q50 6 57 14L82 41Q91 51 81 54H65V77Q65 88 54 88H46Q35 88 35 77V54H19Q9 51 18 41Z"/>
+<image id="spinnerRare" href="./icons/spinner-rare.png" x="5" y="5" width="90" height="90" transform="rotate(90 50 50)" hidden/>
 </svg>
 </button>
 </div>
