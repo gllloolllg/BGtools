@@ -928,8 +928,41 @@ function setTimerState(state) {
   timerTime.setAttribute('aria-disabled', String(state === 'done'));
 }
 
+let timerWhistleBuffer;
+
+function playTimerWhistle() {
+  if (!timerWhistleBuffer) {
+    const sampleRate = clickAudio.sampleRate;
+    const duration = .8;
+    timerWhistleBuffer = clickAudio.createBuffer(1, Math.round(sampleRate * duration), sampleRate);
+    const samples = timerWhistleBuffer.getChannelData(0);
+    let phase = 0;
+    let air = 0;
+    for (let index = 0; index < samples.length; index++) {
+      const time = index / sampleRate;
+      const attack = Math.min(1, time / .055);
+      const release = Math.min(1, (duration - time) / .14);
+      const flutter = .68 + .32 * Math.sin(2 * Math.PI * 29 * time);
+      const pitch = 2730 + 280 * attack + 90 * Math.sin(2 * Math.PI * 29 * time);
+      phase += 2 * Math.PI * pitch / sampleRate;
+      const noise = Math.random() * 2 - 1;
+      air += .24 * (noise - air);
+      const tone = .16 * Math.sin(phase) + .051 * Math.sin(phase * 1.14);
+      samples[index] = attack * release * flutter * (tone + .037 * (noise - air));
+    }
+  }
+  const source = clickAudio.createBufferSource();
+  source.buffer = timerWhistleBuffer;
+  source.connect(clickAudio.destination);
+  source.start();
+}
+
 function playTimerCue(seconds) {
   if (clickAudio?.state !== 'running') return;
+  if (seconds === 0) {
+    playTimerWhistle();
+    return;
+  }
   const speech = timerVoiceBuffers.get(activeTimerClips[seconds]);
   if (speech) {
     const source = clickAudio.createBufferSource();
@@ -943,19 +976,6 @@ function playTimerCue(seconds) {
   const volume = clickAudio.createGain();
   tone.connect(volume).connect(clickAudio.destination);
   volume.gain.setValueAtTime(.0001, now);
-  if (seconds === 0) {
-    const end = now + .54;
-    tone.frequency.setValueAtTime(1570, now);
-    tone.frequency.exponentialRampToValueAtTime(2240, now + .075);
-    tone.frequency.exponentialRampToValueAtTime(2090, now + .40);
-    tone.frequency.exponentialRampToValueAtTime(1710, end);
-    volume.gain.exponentialRampToValueAtTime(.15, now + .045);
-    volume.gain.setValueAtTime(.15, now + .27);
-    volume.gain.exponentialRampToValueAtTime(.0001, end);
-    tone.start(now);
-    tone.stop(end);
-    return;
-  }
   tone.frequency.value = seconds > 10 ? 523 : 740;
   volume.gain.exponentialRampToValueAtTime(.18, now + .012);
   volume.gain.exponentialRampToValueAtTime(.0001, now + .12);
