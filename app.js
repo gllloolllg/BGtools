@@ -871,15 +871,14 @@ let activeTimerClips = {};
 let timerState = 'setup';
 
 const twoDigits = value => String(value).padStart(2, '0');
-const wrap = (value, size) => (value % size + size) % size;
 
 function showWheel(wheel, value) {
   const { element, max } = wheel;
-  wheel.value = wrap(value, max + 1);
+  wheel.value = Math.max(0, Math.min(max, value));
   element.setAttribute('aria-valuenow', wheel.value);
-  element.querySelector('.wheel-before').textContent = twoDigits(wrap(wheel.value - 1, max + 1));
+  element.querySelector('.wheel-before').textContent = wheel.value > 0 ? twoDigits(wheel.value - 1) : '';
   element.querySelector('.wheel-current').textContent = twoDigits(wheel.value);
-  element.querySelector('.wheel-after').textContent = twoDigits(wrap(wheel.value + 1, max + 1));
+  element.querySelector('.wheel-after').textContent = wheel.value < max ? twoDigits(wheel.value + 1) : '';
   timerStart.disabled = timerStarting || timerWheels.every(part => part.value === 0);
 }
 
@@ -940,20 +939,28 @@ function playTimerCue(seconds) {
     return;
   }
   const now = clickAudio.currentTime;
-  const pitches = seconds === 0 ? [659, 880] : [seconds > 10 ? 523 : 740];
-  pitches.forEach((frequency, index) => {
-    const start = now + index * .17;
-    const end = start + (seconds === 0 ? .23 : .12);
-    const tone = clickAudio.createOscillator();
-    const volume = clickAudio.createGain();
-    tone.frequency.value = frequency;
-    volume.gain.setValueAtTime(.0001, start);
-    volume.gain.exponentialRampToValueAtTime(.18, start + .012);
+  const tone = clickAudio.createOscillator();
+  const volume = clickAudio.createGain();
+  tone.connect(volume).connect(clickAudio.destination);
+  volume.gain.setValueAtTime(.0001, now);
+  if (seconds === 0) {
+    const end = now + .54;
+    tone.frequency.setValueAtTime(1570, now);
+    tone.frequency.exponentialRampToValueAtTime(2240, now + .075);
+    tone.frequency.exponentialRampToValueAtTime(2090, now + .40);
+    tone.frequency.exponentialRampToValueAtTime(1710, end);
+    volume.gain.exponentialRampToValueAtTime(.15, now + .045);
+    volume.gain.setValueAtTime(.15, now + .27);
     volume.gain.exponentialRampToValueAtTime(.0001, end);
-    tone.connect(volume).connect(clickAudio.destination);
-    tone.start(start);
+    tone.start(now);
     tone.stop(end);
-  });
+    return;
+  }
+  tone.frequency.value = seconds > 10 ? 523 : 740;
+  volume.gain.exponentialRampToValueAtTime(.18, now + .012);
+  volume.gain.exponentialRampToValueAtTime(.0001, now + .12);
+  tone.start(now);
+  tone.stop(now + .12);
 }
 
 function finishTimer() {

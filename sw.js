@@ -1,8 +1,8 @@
 const scopePath = new URL(self.registration.scope).pathname;
 const cachePrefix = 'tabletop-dial-shell:' + scopePath + ':';
-const cacheName = cachePrefix + 'v36';
+const cacheName = cachePrefix + 'v37';
 const shell = [
-  './index.html', './style.css?v=36', './app.js?v=36', './manifest.webmanifest',
+  './index.html', './style.css?v=37', './app.js?v=37', './manifest.webmanifest',
   './icons/board.svg', './icons/board-32.png', './icons/board-180.png',
   './icons/board-192.png', './icons/board-512.png', './icons/board-maskable-512.png',
   './icons/spinner-rare.png', './fonts/kiwi-maru.ttf', './fonts/luckiest-guy.ttf',

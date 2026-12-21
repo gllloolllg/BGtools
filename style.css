@@ -105,7 +105,7 @@ dialog,#presetList{overscroll-behavior:contain}
 .timer-wheels{display:flex;align-items:center;justify-content:center;gap:clamp(6px,3vw,16px)}
 .timer-wheel{display:grid;place-items:center;gap:3px;min-width:1.55em;padding:6px 8px;font-size:clamp(46px,14vw,78px);line-height:1;cursor:ns-resize;touch-action:none}
 .timer-colon{font-size:clamp(37px,10vw,65px);color:#dfc78d}
-.wheel-before,.wheel-after{font-size:.46em;color:#a3b6aa}
+.wheel-before,.wheel-after{min-height:1em;font-size:.46em;color:#a3b6aa}
 .wheel-current{background:#2b473b;min-width:1.46em;padding:.09em .1em 0}
 .timer-wheel:focus-visible{outline:2px solid #f0d28d}
 #timerStart{margin-top:13px}
