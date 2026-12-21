@@ -110,8 +110,8 @@ dialog,#presetList{overscroll-behavior:contain}
 .timer-wheel:focus-visible{outline:2px solid #f0d28d}
 #timerStart{margin-top:13px}
 .countdown-option{display:flex;justify-content:space-between;align-items:center;gap:28px;min-height:44px;margin-top:10px;padding-inline:8px;font-size:15px;cursor:pointer}
-#timerCountdown{-webkit-appearance:none;appearance:none;display:grid;place-items:center;width:20px;height:20px;margin:0;border:1.5px solid #e9e2c5;border-radius:4px;background:transparent;cursor:pointer}
-#timerCountdown:checked::after{content:"";width:9px;height:5px;margin-top:-2px;border:solid #fff0ae;border-width:0 0 2px 2px;transform:rotate(-45deg)}
+.countdown-check{-webkit-appearance:none;appearance:none;display:grid;place-items:center;width:20px;height:20px;margin:0;border:1.5px solid #e9e2c5;border-radius:4px;background:transparent;cursor:pointer}
+.countdown-check:checked::after{content:"";width:9px;height:5px;margin-top:-2px;border:solid #fff0ae;border-width:0 0 2px 2px;transform:rotate(-45deg)}
 #timerStart,#timerReset{min-width:112px;border:0;background:#375d4d;color:#fff6e0}
 #timerRun{position:relative;display:grid;place-items:center;width:100%;height:100%;min-height:240px}
 #timerLiquid{position:absolute;z-index:-1;bottom:0;left:0;width:100%;height:var(--water-level);background:linear-gradient(#438c88,#245b70);color:#438c88;pointer-events:none}
@@ -219,3 +219,10 @@ dialog,#presetList{overscroll-behavior:contain}
 #confirmDialog button{width:100%;min-height:48px}
 #confirmAccept{background:#375d4d;border-color:transparent}
 #confirmAccept.destructive{background:#8b3540;color:#fff4ec}
+
+.countdown-controls{display:flex;align-items:center;justify-content:center;gap:4px;margin-top:10px}
+.countdown-controls .countdown-option{margin-top:0}
+#timerCueDialog{width:min(340px,calc(100% - 24px));overscroll-behavior:contain}
+#timerCueOptions{max-height:min(52svh,440px);overflow-y:auto;overscroll-behavior:contain}
+#timerCueOptions .countdown-option{margin:0;min-height:42px;border-bottom:1px solid #49665b}
+#resetTimerCues{width:100%;margin-top:12px}

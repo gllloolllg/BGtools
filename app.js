@@ -13,6 +13,20 @@ const methods = { rotate: 'クルクル', tap: 'タップ' };
 let scoreMethod = 'rotate';
 let scoreStep = 1;
 let countdownEnabled = false;
+const timerCueOptions = [
+  { id: '1-5', label: '1～5', clips: { 1: '1', 2: '2', 3: '3', 4: '4', 5: '5' } },
+  { id: '5', label: '5秒前', clips: { 5: 'before-5' } },
+  { id: '6-10', label: '6～10', clips: { 6: '6', 7: '7', 8: '8', 9: '9', 10: 'number-10' } },
+  { id: '10', label: '10秒前', clips: { 10: '10' } },
+  { id: '20', label: '20秒前', clips: { 20: '20' } },
+  { id: '30', label: '30秒前', clips: { 30: '30' } },
+  { id: '60', label: '1分前', clips: { 60: '60' } },
+  { id: '180', label: '3分前', clips: { 180: '180' } },
+  { id: '300', label: '5分前', clips: { 300: '300' } },
+  { id: '600', label: '10分前', clips: { 600: '600' } }
+];
+const defaultTimerCueIds = ['1-5', '10', '60'];
+let enabledTimerCueIds = [...defaultTimerCueIds];
 const diceSides = [2, 4, 6, 8, 10, 12];
 let diceCounts = [0, 0, 1, 0, 0, 0];
 let selected = -1;
@@ -34,6 +48,10 @@ try {
   if (data?.scoreMethod === 'rotate' || data?.scoreMethod === 'tap') scoreMethod = data.scoreMethod;
   if (scoreSteps.includes(data?.scoreStep)) scoreStep = data.scoreStep;
   countdownEnabled = data?.countdownEnabled === true;
+  if (Array.isArray(data?.enabledTimerCueIds)) {
+    enabledTimerCueIds = timerCueOptions.filter(option => data.enabledTimerCueIds.includes(option.id))
+      .map(option => option.id);
+  }
   if (Array.isArray(data?.diceCounts) && data.diceCounts.length === diceSides.length &&
       data.diceCounts.every(count => Number.isInteger(count) && count >= 0 && count <= 6)) {
     diceCounts = data.diceCounts;
@@ -42,7 +60,7 @@ try {
 
 function save() {
   try {
-    localStorage.setItem(key, JSON.stringify({ players, lastChange, rounds, presets, scoreMethod, scoreStep, diceCounts, countdownEnabled }));
+    localStorage.setItem(key, JSON.stringify({ players, lastChange, rounds, presets, scoreMethod, scoreStep, diceCounts, countdownEnabled, enabledTimerCueIds }));
   } catch {}
 }
 
@@ -787,20 +805,50 @@ timerCountdown.onchange = () => {
   countdownEnabled = timerCountdown.checked;
   save();
 };
-const countdownSeconds = [180, 60, 10, 5, 4, 3, 2, 1];
-const voicedSeconds = [60, 10, 5, 4, 3, 2, 1];
+const timerCueDialog = $('timerCueDialog');
+const timerCueList = $('timerCueOptions');
+closeOnOutsideTap(timerCueDialog);
+
+function renderTimerCueOptions() {
+  timerCueList.replaceChildren(...timerCueOptions.map(option => {
+    const label = make('label', 'countdown-option', option.label);
+    const checkbox = make('input', 'countdown-check');
+    checkbox.type = 'checkbox';
+    checkbox.value = option.id;
+    checkbox.checked = enabledTimerCueIds.includes(option.id);
+    label.append(checkbox);
+    return label;
+  }));
+}
+
+$('timerCueSettings').onclick = () => {
+  renderTimerCueOptions();
+  timerCueDialog.showModal();
+};
+$('closeTimerCueSettings').onclick = () => timerCueDialog.close();
+timerCueList.onchange = () => {
+  enabledTimerCueIds = [...timerCueList.querySelectorAll('input:checked')].map(input => input.value);
+  save();
+};
+$('resetTimerCues').onclick = () => {
+  enabledTimerCueIds = [...defaultTimerCueIds];
+  save();
+  renderTimerCueOptions();
+};
+
+const timerClipNames = timerCueOptions.flatMap(option => Object.values(option.clips));
 const timerVoiceBuffers = new Map();
 let timerVoiceLoading;
 let timerStarting = false;
 
 function prepareTimerVoice() {
   if (!clickAudio) return;
-  timerVoiceLoading ??= Promise.all(voicedSeconds.map(async seconds => {
+  timerVoiceLoading ??= Promise.all(timerClipNames.map(async clip => {
     try {
-      const response = await fetch(`./audio/countdown-${seconds}.wav`);
+      const response = await fetch(`./audio/countdown-${clip}.wav`);
       if (!response.ok) return;
       const buffer = await clickAudio.decodeAudioData(await response.arrayBuffer());
-      timerVoiceBuffers.set(seconds, buffer);
+      timerVoiceBuffers.set(clip, buffer);
     } catch {
       // Use the existing cue if this voice clip is unavailable.
     }
@@ -819,6 +867,7 @@ let timerDeadline = 0;
 let timerFrame = 0;
 let timerCueTimeout = 0;
 let pendingTimerCues = [];
+let activeTimerClips = {};
 let timerState = 'setup';
 
 const twoDigits = value => String(value).padStart(2, '0');
@@ -882,7 +931,7 @@ function setTimerState(state) {
 
 function playTimerCue(seconds) {
   if (clickAudio?.state !== 'running') return;
-  const speech = timerVoiceBuffers.get(seconds);
+  const speech = timerVoiceBuffers.get(activeTimerClips[seconds]);
   if (speech) {
     const source = clickAudio.createBufferSource();
     source.buffer = speech;
@@ -966,7 +1015,11 @@ timerStart.onclick = async () => {
     timerStart.disabled = timerWheels.every(part => part.value === 0);
   }
   timerRemaining = timerTotal;
-  pendingTimerCues = countdownEnabled ? countdownSeconds.filter(seconds => seconds * 1000 <= timerTotal) : [];
+  activeTimerClips = countdownEnabled
+    ? Object.assign({}, ...timerCueOptions.filter(option => enabledTimerCueIds.includes(option.id)).map(option => option.clips))
+    : {};
+  pendingTimerCues = Object.keys(activeTimerClips).map(Number)
+    .filter(seconds => seconds * 1000 <= timerTotal).sort((a, b) => b - a);
   timerStatus.textContent = '';
   updateTimer();
   runTimer();

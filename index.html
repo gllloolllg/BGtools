@@ -8,9 +8,9 @@
 <link rel="apple-touch-icon" sizes="180x180" href="./icons/board-180.png">
 <link rel="icon" type="image/png" sizes="32x32" href="./icons/board-32.png">
 <link rel="icon" type="image/svg+xml" sizes="any" href="./icons/board.svg">
-<link rel="stylesheet" href="./style.css?v=35">
+<link rel="stylesheet" href="./style.css?v=36">
 <title>卓上スコア</title>
-<script src="./app.js?v=35" defer></script>
+<script src="./app.js?v=36" defer></script>
 </head>
 <body>
 <svg class="icon-definitions" width="0" height="0" aria-hidden="true">
@@ -74,7 +74,12 @@
 <span class="wheel-before" aria-hidden="true"></span><span class="wheel-current" aria-hidden="true"></span><span class="wheel-after" aria-hidden="true"></span>
 </div>
 </div>
-<label class="countdown-option">カウントダウン<input id="timerCountdown" type="checkbox"></label>
+<div class="countdown-controls">
+<label class="countdown-option">カウントダウン<input id="timerCountdown" class="countdown-check" type="checkbox"></label>
+<button id="timerCueSettings" class="icon-button" type="button" aria-label="カウントダウン設定" aria-haspopup="dialog">
+<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="2.5" fill="#224036"/><circle cx="15" cy="17" r="2.5" fill="#224036"/></svg>
+</button>
+</div>
 <button id="timerStart" type="button">スタート</button>
 </div>
 <div id="timerRun" hidden>
@@ -166,6 +171,16 @@
 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
 </button>
 <div id="diceOptions"></div>
+</dialog>
+<dialog id="timerCueDialog" aria-labelledby="timerCueTitle" closedby="any">
+<div class="round-dialog-header">
+<h2 id="timerCueTitle">カウントダウン設定</h2>
+<button id="closeTimerCueSettings" class="icon-button" type="button" aria-label="閉じる">
+<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+</button>
+</div>
+<div id="timerCueOptions"></div>
+<button id="resetTimerCues" type="button">デフォルトに戻す</button>
 </dialog>
 <dialog id="confirmDialog" aria-labelledby="confirmMessage" closedby="any">
 <form method="dialog">
