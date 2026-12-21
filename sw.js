@@ -1,11 +1,13 @@
 const scopePath = new URL(self.registration.scope).pathname;
 const cachePrefix = 'tabletop-dial-shell:' + scopePath + ':';
-const cacheName = cachePrefix + 'v34';
+const cacheName = cachePrefix + 'v35';
 const shell = [
-  './index.html', './style.css?v=34', './app.js?v=34', './manifest.webmanifest',
+  './index.html', './style.css?v=35', './app.js?v=35', './manifest.webmanifest',
   './icons/board.svg', './icons/board-32.png', './icons/board-180.png',
   './icons/board-192.png', './icons/board-512.png', './icons/board-maskable-512.png',
-  './icons/spinner-rare.png', './fonts/kiwi-maru.ttf', './fonts/luckiest-guy.ttf'
+  './icons/spinner-rare.png', './fonts/kiwi-maru.ttf', './fonts/luckiest-guy.ttf',
+  './audio/countdown-60.wav', './audio/countdown-10.wav', './audio/countdown-5.wav',
+  './audio/countdown-4.wav', './audio/countdown-3.wav', './audio/countdown-2.wav', './audio/countdown-1.wav'
 ];
 
 self.addEventListener('install', event => {

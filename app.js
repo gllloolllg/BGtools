@@ -677,6 +677,7 @@ function selectTool(activeTab) {
     $('spinnerRare').toggleAttribute('hidden', !rare);
   }
   if (activeTab.id !== 'scoreTab') stopDraw();
+  if (activeTab.id === 'timerTab') prepareTimerVoice();
   for (const tab of toolTabs) {
     const active = tab === activeTab;
     tab.setAttribute('aria-selected', String(active));
@@ -787,6 +788,25 @@ timerCountdown.onchange = () => {
   save();
 };
 const countdownSeconds = [180, 60, 10, 5, 4, 3, 2, 1];
+const voicedSeconds = [60, 10, 5, 4, 3, 2, 1];
+const timerVoiceBuffers = new Map();
+let timerVoiceLoading;
+let timerStarting = false;
+
+function prepareTimerVoice() {
+  if (!clickAudio) return;
+  timerVoiceLoading ??= Promise.all(voicedSeconds.map(async seconds => {
+    try {
+      const response = await fetch(`./audio/countdown-${seconds}.wav`);
+      if (!response.ok) return;
+      const buffer = await clickAudio.decodeAudioData(await response.arrayBuffer());
+      timerVoiceBuffers.set(seconds, buffer);
+    } catch {
+      // Use the existing cue if this voice clip is unavailable.
+    }
+  }));
+  return timerVoiceLoading;
+}
 const timerPanel = $('timerPanel');
 const timerRun = $('timerRun');
 const timerTime = $('timerTime');
@@ -811,7 +831,7 @@ function showWheel(wheel, value) {
   element.querySelector('.wheel-before').textContent = twoDigits(wrap(wheel.value - 1, max + 1));
   element.querySelector('.wheel-current').textContent = twoDigits(wheel.value);
   element.querySelector('.wheel-after').textContent = twoDigits(wrap(wheel.value + 1, max + 1));
-  timerStart.disabled = timerWheels.every(part => part.value === 0);
+  timerStart.disabled = timerStarting || timerWheels.every(part => part.value === 0);
 }
 
 for (const wheel of timerWheels) {
@@ -862,6 +882,14 @@ function setTimerState(state) {
 
 function playTimerCue(seconds) {
   if (clickAudio?.state !== 'running') return;
+  const speech = timerVoiceBuffers.get(seconds);
+  if (speech) {
+    const source = clickAudio.createBufferSource();
+    source.buffer = speech;
+    source.connect(clickAudio.destination);
+    source.start();
+    return;
+  }
   const now = clickAudio.currentTime;
   const pitches = seconds === 0 ? [659, 880] : [seconds > 10 ? 523 : 740];
   pitches.forEach((frequency, index) => {
@@ -926,9 +954,17 @@ function runTimer() {
   scheduleTimerCue();
 }
 
-timerStart.onclick = () => {
+timerStart.onclick = async () => {
+  if (timerStarting) return;
   timerTotal = (timerWheels[0].value * 60 + timerWheels[1].value) * 1000;
   if (!timerTotal) return;
+  if (countdownEnabled) {
+    timerStarting = true;
+    timerStart.disabled = true;
+    await prepareTimerVoice();
+    timerStarting = false;
+    timerStart.disabled = timerWheels.every(part => part.value === 0);
+  }
   timerRemaining = timerTotal;
   pendingTimerCues = countdownEnabled ? countdownSeconds.filter(seconds => seconds * 1000 <= timerTotal) : [];
   timerStatus.textContent = '';
@@ -1117,7 +1153,7 @@ if ('serviceWorker' in navigator) {
 
   function refreshIfIdle() {
     if (!updateReady || document.hidden || editing || gesture || dragging || draw ||
-        timerState !== 'setup' || spinning || rollingDice || document.querySelector('dialog[open]')) return;
+        timerState !== 'setup' || timerStarting || spinning || rollingDice || document.querySelector('dialog[open]')) return;
     updateReady = false;
     location.reload();
   }
